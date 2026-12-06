@@ -32,7 +32,26 @@ object SensitiveContentGuard {
     fun containsLikelySensitiveData(value: String): Boolean = patterns.any { it.containsMatchIn(value) }
 }
 
-object MemoryCodec {
+
+object MemoryCollection {
+    fun update(entries: List<MemoryEntry>, id: String, category: MemoryCategory, title: String, content: String, now: Long): List<MemoryEntry> {
+        val safeTitle = title.trim()
+        val safeContent = content.trim()
+        require(safeTitle.isNotEmpty() && safeTitle.length <= 100 && safeContent.isNotEmpty() && safeContent.length <= 2000)
+        require(!SensitiveContentGuard.containsLikelySensitiveData(safeTitle + "\\n" + safeContent)) {
+            "This looks like a credential or sensitive identifier. Raphael will not store it."
+        }
+        require(entries.any { it.id == id }) { "Memory entry not found." }
+        return entries.map { if (it.id == id) it.copy(category = category, title = safeTitle, content = safeContent, updatedAt = now) else it }
+    }
+    fun delete(entries: List<MemoryEntry>, id: String): List<MemoryEntry> = entries.filterNot { it.id == id }
+}
+
+object ConversationHistoryPolicy {
+    fun shouldPersist(enabled: Boolean, messages: List<ChatMessage>): Boolean =
+        enabled && messages.none { SensitiveContentGuard.containsLikelySensitiveData(it.content) }
+}
+\nobject MemoryCodec {
     fun encode(entries: List<MemoryEntry>): String {
         val array = JSONArray()
         entries.takeLast(500).forEach { e ->
@@ -122,18 +141,11 @@ class PersistentMemoryStore(context: Context) {
     }
 
     @Synchronized fun update(id: String, category: MemoryCategory, title: String, content: String) {
-        val safeTitle = title.trim()
-        val safeContent = content.trim()
-        require(safeTitle.isNotEmpty() && safeTitle.length <= 100 && safeContent.isNotEmpty() && safeContent.length <= 2000)
-        require(!SensitiveContentGuard.containsLikelySensitiveData(safeTitle + "\n" + safeContent)) {
-            "This looks like a credential or sensitive identifier. Raphael will not store it."
-        }
-        val current = all()
-        require(current.any { it.id == id }) { "Memory entry not found." }
-        vault.write(MemoryCodec.encode(current.map { if (it.id == id) it.copy(category = category, title = safeTitle, content = safeContent, updatedAt = System.currentTimeMillis()) else it }))
+        val updated = MemoryCollection.update(all(), id, category, title, content, System.currentTimeMillis())
+        vault.write(MemoryCodec.encode(updated))
     }
 
-    @Synchronized fun delete(id: String) { vault.write(MemoryCodec.encode(all().filterNot { it.id == id })) }
+    @Synchronized fun delete(id: String) { vault.write(MemoryCodec.encode(MemoryCollection.delete(all(), id))) }
     @Synchronized fun clear() = vault.clear()
     fun search(query: String): List<MemoryEntry> {
         val q = query.trim().lowercase()
@@ -153,18 +165,9 @@ class ChatHistoryStore(context: Context) {
         if (!enabled) clear()
     }
     @Synchronized fun load(): List<ChatMessage> {
-        if (!isEnabled()) return emptyList()
-        return runCatching {
-            val array = JSONArray(vault.read() ?: "[]")
-            (0 until array.length()).mapNotNull { i ->
-                runCatching { val item = array.getJSONObject(i); ChatMessage(item.getString("role"), item.getString("content")) }.getOrNull()
-            }
-        }.getOrDefault(emptyList())
-    }
-    @Synchronized fun save(messages: List<ChatMessage>) {
         if (!isEnabled()) return
         // If any turn resembles a secret or sensitive identifier, retain none of this snapshot.
-        if (messages.any { SensitiveContentGuard.containsLikelySensitiveData(it.content) }) {
+        if (!ConversationHistoryPolicy.shouldPersist(true, messages)) {
             clear()
             return
         }
