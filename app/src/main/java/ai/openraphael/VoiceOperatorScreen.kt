@@ -54,7 +54,7 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
         onDispose { tts.stop(); tts.shutdown() }
     }
 
-    LaunchedEffect(ttsReady) {
+    LaunchedEffect(ttsReady, preferFeminine) {
         if (ttsReady) {
             voices = tts.voices?.filter { it.locale.language in setOf("en", "hi") }?.sortedBy { it.name } ?: emptyList()
             val preferred = voices.firstOrNull { it.name == selectedVoice }
@@ -73,11 +73,15 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
         else status = "No speech was recognised."
     }
 
+    fun startVoiceStandby() {
+        runCatching { ContextCompat.startForegroundService(context, Intent(context, RaphaelWakeService::class.java)) }
+            .onSuccess { status = "Voice standby started. A persistent notification provides the stop control." }
+            .onFailure { status = "Android could not start microphone standby: " + (it.message ?: it.javaClass.simpleName) }
+    }
+
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            ContextCompat.startForegroundService(context, Intent(context, RaphaelWakeService::class.java))
-            status = "Voice standby started. A persistent notification provides the stop control."
-        } else status = "Microphone permission denied; voice standby was not started."
+        if (granted) startVoiceStandby()
+        else status = "Microphone permission denied; voice standby was not started."
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         status = if (granted) "Notification permission granted. Tap Start voice standby." else "Notifications are disabled. Android may limit visible reminder/voice notices."
@@ -118,8 +122,7 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
                 Text("Listening is opt-in and visible through an ongoing foreground-service notification. Use its Stop listening action to turn the microphone off.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = {
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        ContextCompat.startForegroundService(context, Intent(context, RaphaelWakeService::class.java))
-                        status = "Voice standby started."
+                        startVoiceStandby()
                     } else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }, modifier = Modifier.fillMaxWidth()) { Text("Start voice standby") }
                 OutlinedButton(onClick = {
