@@ -17,7 +17,8 @@ class ProviderOrchestratorTest {
 
     private class FakeProvider(
         override val id: ProviderId,
-        private val result: AiResult
+        private val result: AiResult,
+        private val streamDelta: String? = null
     ) : CloudProvider {
         var calls = 0
         override suspend fun complete(request: ChatRequest, model: ModelConfig, apiKey: String): AiResult {
@@ -26,6 +27,7 @@ class ProviderOrchestratorTest {
         }
         override suspend fun stream(request: ChatRequest, model: ModelConfig, apiKey: String, onDelta: suspend (String) -> Unit): AiResult {
             calls++
+            streamDelta?.let { onDelta(it) }
             return result
         }
         override suspend fun testConnection(model: ModelConfig, apiKey: String): AiResult = result
@@ -81,6 +83,36 @@ class ProviderOrchestratorTest {
         assertTrue(result is AiResult.Failure)
         assertEquals("missing_model", (result as AiResult.Failure).code)
         assertEquals(0, gemini.calls)
+    }
+
+    @Test fun transientFailureRetriesTwiceBeforeFailover() = runBlocking {
+        val gemini = FakeProvider(ProviderId.GEMINI, AiResult.Failure("network_error", "offline", true))
+        val openai = FakeProvider(ProviderId.OPENAI, AiResult.Success("fallback", ProviderId.OPENAI, "test-model", null))
+        val router = ProviderOrchestrator(
+            { settings() }, Keys(mapOf("gemini" to "g-key", "openai" to "o-key")),
+            mapOf(ProviderId.GEMINI to gemini, ProviderId.OPENAI to openai), Recorder()
+        )
+        val result = router.complete(ChatRequest(listOf(ChatMessage("user", "hello"))))
+        assertTrue(result is AiResult.Success)
+        assertEquals(3, gemini.calls)
+        assertEquals(1, openai.calls)
+    }
+
+    @Test fun streamingDoesNotFailOverAfterVisiblePartialOutput() = runBlocking {
+        val gemini = FakeProvider(
+            ProviderId.GEMINI, AiResult.Failure("network_error", "stream ended", true), "partial"
+        )
+        val openai = FakeProvider(ProviderId.OPENAI, AiResult.Success("fallback", ProviderId.OPENAI, "test-model", null))
+        val router = ProviderOrchestrator(
+            { settings() }, Keys(mapOf("gemini" to "g-key", "openai" to "o-key")),
+            mapOf(ProviderId.GEMINI to gemini, ProviderId.OPENAI to openai), Recorder()
+        )
+        val visible = StringBuilder()
+        val result = router.stream(ChatRequest(listOf(ChatMessage("user", "hello")))) { visible.append(it) }
+        assertTrue(result is AiResult.Failure)
+        assertEquals("partial", visible.toString())
+        assertEquals(1, gemini.calls)
+        assertEquals(0, openai.calls)
     }
 
     @Test fun noUnconfiguredProviderIsCalled() = runBlocking {
