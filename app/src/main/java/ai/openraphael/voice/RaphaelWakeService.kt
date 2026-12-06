@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import android.Manifest
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -46,6 +49,12 @@ class RaphaelWakeService : Service() {
     }
 
     private fun startListening() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            updateNotification("Microphone permission is missing. Listening stopped.")
+            stopListening()
+            stopSelf()
+            return
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             updateNotification("Speech recognition is unavailable on this device.")
             stopSelf()
