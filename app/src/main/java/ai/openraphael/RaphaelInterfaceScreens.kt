@@ -61,9 +61,10 @@ class FeatureConfigStore(context:Context) {
  fun set(id:String,v:Boolean){p.edit().putBoolean(id,v).apply()}
 }
 
-@Composable fun HomeDashboard(displayName:String,navigate:(String)->Unit) {
+@Composable fun HomeDashboard(displayName:String,context:Context,navigate:(String)->Unit) {
  val t=rememberInfiniteTransition(label="reactor")
  val pulse by t.animateFloat(.95f,1.05f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="pulse")
+ val featureStore=remember{FeatureConfigStore(context)}
  Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF06111F),Color(0xFF0D2941)))).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   Text("OPENRAPHAEL  ·  SYSTEM ONLINE",color=RaphaelCyan,fontWeight=FontWeight.Bold)
   Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
@@ -81,11 +82,11 @@ class FeatureConfigStore(context:Context) {
   Text("Welcome, "+displayName,style=MaterialTheme.typography.headlineSmall,color=Color.White)
   Text("Your personal AI operator dashboard",color=Color(0xFFB5C7D9))
   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   DashTile("AI CHAT","Start conversation",Modifier.weight(1f)){navigate("chat")}
-   DashTile("VOICE","Speak with Raphael",Modifier.weight(1f)){navigate("voice")}
+   if(featureStore.enabled("chat")) DashTile("AI CHAT","Start conversation",Modifier.weight(1f)){navigate("chat")}
+   if(featureStore.enabled("voice")) DashTile("VOICE","Speak with Raphael",Modifier.weight(1f)){navigate("voice")}
   }
   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   DashTile("TASKS","Projects and reminders",Modifier.weight(1f)){navigate("operator")}
+   if(featureStore.enabled("tasks")) DashTile("TASKS","Projects and reminders",Modifier.weight(1f)){navigate("operator")}
    DashTile("AGENTS","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
   }
  }
