@@ -38,7 +38,10 @@ class AppLaunchAndPersistenceTest {
         compose.onNodeWithText("Explore").performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("RAPHAEL SYSTEMS").assertIsDisplayed()
-        compose.onNodeWithText("Custom Prompt Center").performScrollTo().performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        compose.onNodeWithText("Custom Prompt Center").performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("CUSTOM PROMPT CENTER").assertIsDisplayed()
     }
