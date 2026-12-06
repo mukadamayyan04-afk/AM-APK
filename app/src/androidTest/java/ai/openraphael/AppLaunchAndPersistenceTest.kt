@@ -1,6 +1,7 @@
 package ai.openraphael
 
 import ai.openraphael.ai.MemoryCategory
+import ai.openraphael.ai.OperatorStore
 import ai.openraphael.ai.PersistentMemoryStore
 import ai.openraphael.security.ProviderKeyStore
 import androidx.compose.ui.test.assertIsDisplayed
@@ -47,10 +48,17 @@ class AppLaunchAndPersistenceTest {
         context.getSharedPreferences("raphael_custom_prompts_v2", 0).edit().clear().commit()
         context.getSharedPreferences("raphael_feature_flags_v1", 0).edit().clear().commit()
 
-        val prompts = CustomPromptStore(context)
         val saved = SavedPrompt("instrumentation-prompt", "QA prompt", "Keep answers concise.")
-        prompts.save(saved)
-        prompts.activate(saved.id)
+        context.getSharedPreferences("raphael_custom_prompts_v1", 0).edit()
+            .putString("items", """[{"id":"instrumentation-prompt","name":"QA prompt","body":"Keep answers concise."}]""")
+            .putString("active_id", saved.id)
+            .commit()
+
+        val prompts = CustomPromptStore(context)
+        assertEquals(saved, prompts.activePrompt())
+        assertNull(context.getSharedPreferences("raphael_custom_prompts_v1", 0).getString("items", null))
+        assertFalse(context.getSharedPreferences("raphael_custom_prompts_v2", 0)
+            .getString("payload", "").orEmpty().contains(saved.body))
 
         val reloadedPrompts = CustomPromptStore(context)
         assertEquals(saved, reloadedPrompts.activePrompt())
@@ -72,6 +80,13 @@ class AppLaunchAndPersistenceTest {
         assertEquals("Persisted on-device test entry.", PersistentMemoryStore(context).all().single().content)
         PersistentMemoryStore(context).clear()
         assertTrue(PersistentMemoryStore(context).all().isEmpty())
+
+        val operator = OperatorStore(context)
+        operator.clearAll()
+        val project = operator.saveProject("QA operator", "Encrypted task persistence")
+        operator.saveTask(project.id, "Verify tasks", "Saved through OperatorStore", null)
+        assertEquals("Verify tasks", OperatorStore(context).snapshot().tasks.single().title)
+        OperatorStore(context).clearAll()
 
         val prefs = context.getSharedPreferences("raphael_provider_secrets", 0)
         prefs.edit().remove("gemini").commit()
