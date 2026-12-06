@@ -24,6 +24,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Operator data is encrypted and stored on this device.") }
+    val scope = rememberCoroutineScope()
+    var projectPage by remember { mutableIntStateOf(1) }
+    var taskPage by remember { mutableIntStateOf(1) }
+    var reminderPage by remember { mutableIntStateOf(1) }
 
     fun refresh() { snapshot = store.snapshot() }
 
@@ -39,7 +43,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
             OutlinedButton(onClick = onOpenAndroidActions, modifier = Modifier.weight(1f)) { Text("Android actions") }
         }
         Text("Projects · ${snapshot.projects.size}", style = MaterialTheme.typography.titleMedium)
-        snapshot.projects.forEach { project ->
+        snapshot.projects.sortedWith(compareByDescending<OperatorProject> { it.createdAt }.thenBy { it.id }).take(projectPage * LocalPagination.DEFAULT_PAGE_SIZE).forEach { project ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(project.name, style = MaterialTheme.typography.titleSmall)
@@ -55,10 +59,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                 }
             }
         }
-        if (snapshot.projects.size > projectPage * 26) TextButton(onClick = { projectPage++ }) { Text("Load more projects") }
+        if (snapshot.projects.size > projectPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { projectPage++ }) { Text("Load more projects") }
         Text("Tasks · ${snapshot.tasks.size}", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(snapshot.tasks.sortedWith(compareByDescending<OperatorTask> { it.createdAt }.thenBy { it.id }).take(taskPage * 26), key = { it.id }) { task ->
+            items(snapshot.tasks.sortedWith(compareByDescending<OperatorTask> { it.createdAt }.thenBy { it.id }).take(taskPage * LocalPagination.DEFAULT_PAGE_SIZE), key = { it.id }) { task ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(task.title, style = MaterialTheme.typography.titleSmall)
@@ -84,12 +88,12 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
             }
             item {
                 Text("Upcoming reminders · ${snapshot.reminders.count { it.enabled }}", style = MaterialTheme.typography.titleMedium)
-                if (snapshot.tasks.size > taskPage * 26) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
-                if (snapshot.reminders.count { it.enabled } > reminderPage * 26) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
+                if (snapshot.tasks.size > taskPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
+                if (snapshot.reminders.count { it.enabled } > reminderPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
                 if (snapshot.tasks.size > taskPage * 26) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
                 if (snapshot.reminders.count { it.enabled } > reminderPage * 26) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
             }
-            items(snapshot.reminders.filter { it.enabled }.sortedWith(compareByDescending<OperatorReminder> { it.createdAt }.thenBy { it.id }).take(reminderPage * 26), key = { it.id }) { reminder ->
+            items(snapshot.reminders.filter { it.enabled }.sortedWith(compareByDescending<OperatorReminder> { it.createdAt }.thenBy { it.id }).take(reminderPage * LocalPagination.DEFAULT_PAGE_SIZE), key = { it.id }) { reminder ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(reminder.title, style = MaterialTheme.typography.titleSmall)
