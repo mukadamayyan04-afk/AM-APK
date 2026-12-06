@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OperatorCoreTest {
+    @Test fun projectCanBeEditedWithoutChangingItsIdentity() {
+        val project = OperatorCore.createProject("Raphael", "Initial", 10L)
+        val updated = OperatorCore.updateProject(listOf(project), project.id, "OpenRaphael", "Updated", 20L).single()
+        assertEquals(project.id, updated.id)
+        assertEquals("OpenRaphael", updated.name)
+        assertEquals(20L, updated.updatedAt)
+    }
+
     @Test fun createsProjectsTasksAndFutureReminders() {
         val project = OperatorCore.createProject("Raphael", "Android assistant", 100L)
         val task = OperatorCore.createTask(project.id, "Add voice", "STT and TTS", null, 101L)
