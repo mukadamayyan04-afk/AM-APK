@@ -82,6 +82,15 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
         status = if (granted) "Notification permission granted. Tap Start voice standby." else "Notifications are disabled. Android may limit visible reminder/voice notices."
     }
 
+    LaunchedEffect(Unit) {
+        val pending = context.getSharedPreferences("raphael_voice_settings_v1", Context.MODE_PRIVATE).getString("pending_wake_command", null)
+        if (!pending.isNullOrBlank()) {
+            command = pending
+            context.getSharedPreferences("raphael_voice_settings_v1", Context.MODE_PRIVATE).edit().remove("pending_wake_command").apply()
+            status = "Wake phrase detected. Review the recognised command."
+        }
+    }
+
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
