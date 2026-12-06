@@ -36,7 +36,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
     val chunk=runCatching{JSONObject(data)}.getOrNull();val u=chunk?.optJSONObject("usage");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("prompt_tokens"),u.optLong("completion_tokens"),System.currentTimeMillis(),"success")
     val delta=runCatching{chunk?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
-   };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
+   };return if(out.isEmpty()) AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
    val u=j.optJSONObject("usage");val usage=UsageRecord(id,m.modelId,u?.optLong("prompt_tokens"),u?.optLong("completion_tokens"),System.currentTimeMillis(),"success")
    return if(text.isBlank())AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(text,id,m.modelId,usage)

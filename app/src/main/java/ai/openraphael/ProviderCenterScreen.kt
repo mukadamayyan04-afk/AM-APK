@@ -95,12 +95,18 @@ fun CloudChatScreen() {
  val historyStore= remember { ChatHistoryStore(context) }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf("") }
- var busy by remember { mutableStateOf(false) }
+ var busy by remember { mutableStateOf(false) }\n var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }\n var agentMenu by remember { mutableStateOf(false) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-  Text("Primary: "+settings.selected.wireName+" · Session context is retained while this chat screen remains open.",style=MaterialTheme.typography.bodySmall)
+  Text("Primary: "+settings.selected.wireName+" · Conversation context is saved locally.",style=MaterialTheme.typography.bodySmall)
+  Box {
+   OutlinedButton(onClick={agentMenu=true}) { Text("Agent: "+selectedAgent.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() }) }
+   DropdownMenu(expanded=agentMenu,onDismissRequest={agentMenu=false}) {
+    AgentType.entries.forEach { item -> DropdownMenuItem(text={Text(item.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() })},onClick={selectedAgent=item;agentMenu=false}) }
+   }
+  }
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
    messages.forEach { m ->
     Surface(color=if(m.role=="user")MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -115,7 +121,7 @@ fun CloudChatScreen() {
    scope.launch {
     val historyMessages=messages.toList()
     messages.add(ChatMessage("assistant",""))
-    val result=orchestrator.stream(ChatRequest(historyMessages)) { delta ->
+    val result=orchestrator.stream(ChatRequest(historyMessages,agent=selectedAgent)) { delta ->
      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
       val last=messages.lastOrNull()
       if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
