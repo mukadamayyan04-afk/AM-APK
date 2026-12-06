@@ -1,6 +1,7 @@
 package ai.openraphael
 
 import androidx.compose.foundation.layout.*
+import ai.openraphael.ai.AgentType
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,6 +45,7 @@ private val mainDestinations=listOf(
  val featureStore=remember{FeatureConfigStore(context)}
  val nav=rememberNavController()
  var pendingVoiceText by remember{mutableStateOf("")}
+ var pendingAgent by remember{mutableStateOf(AgentType.GENERAL)}
  val entry by nav.currentBackStackEntryAsState()
  val route=entry?.destination?.route
  Scaffold(
@@ -73,13 +75,14 @@ private val mainDestinations=listOf(
     val promptStore=remember{CustomPromptStore(context)}
     CloudChatScreen(
      initialDraft=pendingVoiceText,
+     initialAgent=pendingAgent,
      onDraftConsumed={pendingVoiceText=""},
      activeCustomPrompt=promptStore.activePrompt()?.body.orEmpty()
     )
    }
    composable("voice"){VoiceScreenWithVisualizer{text->pendingVoiceText=text;nav.navigate("chat"){launchSingleTop=true}}}
    composable("operator"){OperatorScreen(onOpenAndroidActions={if(featureStore.enabled("android_actions")) nav.navigate("permissions")})}
-   composable("agents"){AgentCenterScreen{nav.navigate("chat")}}
+   composable("agents"){AgentCenterScreen{agent->pendingAgent=agent;nav.navigate("chat")}}
    composable("automation"){AutomationCenterScreen(context){nav.navigate("operator")}}
    composable("memory"){MemoryScreen()}
    composable("providers"){ProviderCenterScreen()}
