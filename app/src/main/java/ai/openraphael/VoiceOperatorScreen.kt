@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import java.util.Locale
 
 private class VoiceSettings(context: Context) {
@@ -107,6 +108,8 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("RAPHAEL VOICE", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Microphone permission: " + if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Granted" else "Not granted", style = MaterialTheme.typography.bodySmall)
+        Text("Notifications: " + if (NotificationManagerCompat.from(context).areNotificationsEnabled()) "Enabled" else "Disabled", style = MaterialTheme.typography.bodySmall)
         Text("Speech recognition uses the Android speech service available on your device. Offline recognition is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
