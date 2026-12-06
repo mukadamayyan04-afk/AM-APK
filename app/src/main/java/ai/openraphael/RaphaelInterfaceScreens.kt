@@ -158,7 +158,24 @@ class FeatureConfigStore(context:Context) {
   }
   Text(notice,style=MaterialTheme.typography.bodySmall)
  }
- if(pendingReplace!=null)AlertDialog(onDismissRequest={pendingReplace=null},title={Text("Replace saved prompt?")},text={Text("A prompt with this name already exists. Replace its contents?")},confirmButton={TextButton(onClick={val p=pendingReplace!!;store.save(SavedPrompt(p.id,name.trim(),body.trim()));editing=p.id;pendingReplace=null;refresh();notice="Prompt replaced after confirmation.")}{Text("Replace")}},dismissButton={TextButton(onClick={pendingReplace=null}){Text("Cancel")}})
+ if (pendingReplace != null) {
+  AlertDialog(
+   onDismissRequest = { pendingReplace = null },
+   title = { Text("Replace saved prompt?") },
+   text = { Text("A prompt with this name already exists. Replace its contents?") },
+   confirmButton = {
+    TextButton(onClick = {
+     val existing = pendingReplace!!
+     store.save(SavedPrompt(existing.id, name.trim(), body.trim()))
+     editing = existing.id
+     pendingReplace = null
+     refresh()
+     notice = "Prompt replaced after confirmation."
+    }) { Text("Replace") }
+   },
+   dismissButton = { TextButton(onClick = { pendingReplace = null }) { Text("Cancel") } }
+  )
+ }
 }
 
 @Composable fun AutomationCenterScreen(context:Context,openTasks:()->Unit) {
