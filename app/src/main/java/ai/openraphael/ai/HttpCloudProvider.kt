@@ -26,7 +26,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
  }
  private suspend fun openAi(r:ChatRequest,m:ModelConfig,k:String,stream:Boolean,onDelta:suspend(String)->Unit):AiResult {
   val base=m.baseUrl.ifBlank{if(id==ProviderId.OPENAI)"https://api.openai.com/v1" else "https://openrouter.ai/api/v1"}.trimEnd('/')
-  val msgs=JSONArray().put(JSONObject().put("role","system").put("content",systemInstruction(r.agent)))
+  val msgs=JSONArray().put(JSONObject().put("role","system").put("content",systemInstruction(r)))
   r.messages.forEach{msgs.put(JSONObject().put("role",it.role).put("content",it.content))}
   val payload=JSONObject().put("model",m.modelId).put("messages",msgs).put("temperature",r.temperature).put("max_tokens",r.maxOutputTokens).put("stream",stream).also { if(stream) it.put("stream_options",JSONObject().put("include_usage",true)) }
   val req=Request.Builder().url(base+"/chat/completions").header("Authorization","Bearer "+k).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
