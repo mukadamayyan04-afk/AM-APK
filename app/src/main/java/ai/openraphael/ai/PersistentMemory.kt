@@ -163,9 +163,13 @@ class ChatHistoryStore(context: Context) {
     }
     @Synchronized fun save(messages: List<ChatMessage>) {
         if (!isEnabled()) return
-        val safe = messages.takeLast(200).filterNot { SensitiveContentGuard.containsLikelySensitiveData(it.content) }
+        // If any turn resembles a secret or sensitive identifier, retain none of this snapshot.
+        if (messages.any { SensitiveContentGuard.containsLikelySensitiveData(it.content) }) {
+            clear()
+            return
+        }
         val array = JSONArray()
-        safe.forEach { array.put(JSONObject().put("role", it.role).put("content", it.content)) }
+        messages.takeLast(200).forEach { array.put(JSONObject().put("role", it.role).put("content", it.content)) }
         vault.write(array.toString())
     }
     @Synchronized fun clear() = vault.clear()
