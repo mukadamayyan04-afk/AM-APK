@@ -30,6 +30,23 @@ class MemoryPrivacyTest {
         assertFalse(SensitiveContentGuard.containsLikelySensitiveData("Raphael is an Android project"))
     }
 
+    @Test fun memoryEntriesCanBeEditedAndDeleted() {
+        val original = MemoryEntry("id-1", MemoryCategory.PROJECT, "Old title", "Old content", 10L, 10L)
+        val updated = MemoryCollection.update(listOf(original), "id-1", MemoryCategory.TASK, "New title", "New content", 20L)
+        assertEquals("New title", updated.single().title)
+        assertEquals(MemoryCategory.TASK, updated.single().category)
+        assertEquals(20L, updated.single().updatedAt)
+        assertTrue(MemoryCollection.delete(updated, "id-1").isEmpty())
+    }
+
+    @Test fun historyRequiresOptInAndRejectsSensitiveSnapshots() {
+        val safe = listOf(ChatMessage("user", "Build my Android app"))
+        val sensitive = listOf(ChatMessage("user", "api_key: sk-example-secret-value"))
+        assertFalse(ConversationHistoryPolicy.shouldPersist(false, safe))
+        assertTrue(ConversationHistoryPolicy.shouldPersist(true, safe))
+        assertFalse(ConversationHistoryPolicy.shouldPersist(true, sensitive))
+    }
+
     @Test fun emptySearchReturnsNoContextAndRelevantSearchIsBounded() {
         val entries = (1..8).map {
             MemoryEntry("id-$it", MemoryCategory.PROJECT, "Raphael task $it", "Android assistant milestone", 1, 1)
