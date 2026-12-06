@@ -1,4 +1,4 @@
-name: Android foundation
+name: Android verification
 
 on:
   push:
@@ -26,8 +26,15 @@ jobs:
         run: gradle :app:testDebugUnitTest
       - name: Assemble debug APK
         run: gradle :app:assembleDebug
-
-      - name: Upload debug APK
+      - name: Install and run Android instrumentation tests on emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: gradle :app:connectedDebugAndroidTest
+      - name: Upload verified debug APK
         uses: actions/upload-artifact@v4
         with:
           name: openraphael-debug-apk
