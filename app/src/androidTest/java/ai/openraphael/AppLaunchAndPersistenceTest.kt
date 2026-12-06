@@ -36,6 +36,7 @@ class AppLaunchAndPersistenceTest {
     @Test
     fun customPromptsAndFeatureFlagsPersistAcrossStoreInstances() {
         context.getSharedPreferences("raphael_custom_prompts_v1", 0).edit().clear().commit()
+        context.getSharedPreferences("raphael_custom_prompts_v2", 0).edit().clear().commit()
         context.getSharedPreferences("raphael_feature_flags_v1", 0).edit().clear().commit()
 
         val prompts = CustomPromptStore(context)
