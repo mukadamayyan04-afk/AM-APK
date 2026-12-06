@@ -13,6 +13,7 @@ OpenRaphael is an Android-first personal AI assistant adapted from reusable Open
 - Memory and opted-in conversation history encrypted at rest. Conversation history is OFF by default.
 - Likely credentials and sensitive identifiers are blocked from memory/history storage.
 - Home, Chat, Operator, Voice, Memory and Settings navigation.
+- Stage 5 JARVIS-inspired interface: animated reactor dashboard, voice visualizer, Agent/Automation/Permissions/Activity centers, Feature Configuration and Custom Prompt Center.
 - Projects, tasks, WorkManager reminders, execution reports and Raphael-owned activity logs.
 - Confirmed launching of visible installed apps; browser-based research handoff.
 - User-selected text/source/Markdown/JSON file analysis (80 KB cap) and Markdown response export.
