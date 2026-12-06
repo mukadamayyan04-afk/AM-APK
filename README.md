@@ -12,7 +12,11 @@ OpenRaphael is an Android-first personal AI assistant adapted from reusable Open
 - Manual, searchable, editable and deletable long-term memory for preferences, projects, tasks and notes.
 - Memory and opted-in conversation history encrypted at rest. Conversation history is OFF by default.
 - Likely credentials and sensitive identifiers are blocked from memory/history storage.
-- Home, Chat, Memory and Settings navigation.
+- Home, Chat, Operator, Voice, Memory and Settings navigation.
+- Projects, tasks, WorkManager reminders, execution reports and Raphael-owned activity logs.
+- Confirmed launching of visible installed apps; browser-based research handoff.
+- User-selected text/source/Markdown/JSON file analysis (80 KB cap) and Markdown response export.
+- Explicit microphone foreground service for the wake phrases “Hey Raphael” and “Raphael, wake up”; Android STT, selectable system TTS voices and interrupt controls.
 
 ## Build
 
@@ -38,4 +42,4 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. CI pub
 - Agent profiles are not autonomous execution tools. Web research, arbitrary file access, Android actions and automation execution need separate permissioned integrations.
 - No consciousness, human emotions, or personal attachment is claimed.
 
-See [docs/FOUNDATION.md](docs/FOUNDATION.md) and [docs/CLOUD_ENGINE.md](docs/CLOUD_ENGINE.md).
+Reminder timing is deferrable, offline speech recognition is not guaranteed, and physical-device voice testing remains required. See [docs/FOUNDATION.md](docs/FOUNDATION.md), [docs/CLOUD_ENGINE.md](docs/CLOUD_ENGINE.md) and [docs/OPERATOR_VOICE.md](docs/OPERATOR_VOICE.md).
