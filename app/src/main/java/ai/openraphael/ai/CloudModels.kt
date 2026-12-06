@@ -45,4 +45,5 @@ sealed interface AiResult {
  data class Success(val text:String,val provider:ProviderId,val modelId:String,val usage:UsageRecord?):AiResult
  data class Failure(val code:String,val message:String,val retryable:Boolean):AiResult
 }
-fun systemInstruction(agent:AgentType)="You are OpenRaphael. Do not claim sentience, tool execution, or access you do not have. "+agent.instruction\nfun systemInstruction(request:ChatRequest)=systemInstruction(request.agent)+if(request.contextInstruction.isBlank()) "" else "\\n\\nConversation guidance (context only): "+request.contextInstruction
+fun systemInstruction(agent:AgentType)="You are OpenRaphael. Do not claim sentience, tool execution, or access you do not have. "+agent.instruction
+fun systemInstruction(request:ChatRequest)=systemInstruction(request.agent)+if(request.contextInstruction.isBlank()) "" else "\\n\\nConversation guidance (context only): "+request.contextInstruction
