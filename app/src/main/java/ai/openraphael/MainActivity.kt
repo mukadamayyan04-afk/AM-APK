@@ -12,6 +12,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configRepository = ConfigRepository(applicationContext)
+        ai.openraphael.ai.ReminderScheduler.scheduleEnabled(applicationContext)
         lifecycleScope.launch {
             RaphaelLogger.info("Application", "OpenRaphael startup")
         }
