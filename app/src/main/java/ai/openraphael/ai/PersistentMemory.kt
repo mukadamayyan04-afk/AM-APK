@@ -27,7 +27,7 @@ object SensitiveContentGuard {
         Regex("(?i)(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|passwd|secret|private[_ -]?key)\\s*[:=]\\s*\\S+"),
         Regex("(?i)bearer\\s+[a-z0-9._~+/=-]{12,}"),
         Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-        Regex("\\b(?:\\d[ -]*?){13,19}\\b")
+        Regex("\\b(?:\\d[ -]*?){13,19}\\b"),\n        Regex("(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b"),\n        Regex("(?<!\\d)(?:\\+?\\d[ .()-]?){10,14}(?!\\d)")
     )
     fun containsLikelySensitiveData(value: String): Boolean = patterns.any { it.containsMatchIn(value) }
 }
