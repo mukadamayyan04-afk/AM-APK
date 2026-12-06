@@ -12,6 +12,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,7 +167,7 @@ class FeatureConfigStore(context:Context) {
      Text(clock,color=Color.White,style=MaterialTheme.typography.titleSmall)
      Text("$date · LOCAL",color=Color(0xFF98D0DA),style=MaterialTheme.typography.labelSmall)
     }
-    IconButton(onClick={navigate("settings")}) { Text("⚙",color=Color(0xFF98D0DA),style=MaterialTheme.typography.titleLarge) }
+    IconButton(onClick={navigate("settings")}) { Icon(Icons.Default.Settings, contentDescription = "Open settings", tint = Color(0xFF98D0DA)) }
    }
   }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -214,7 +218,7 @@ class FeatureConfigStore(context:Context) {
    }
   }
   Row(Modifier.fillMaxWidth().background(Color(0xFF10192D),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFF18334A),RoundedCornerShape(12.dp)).padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   IconButton(onClick={navigate("voice")}) { Text("🎙",style=MaterialTheme.typography.titleMedium) }
+   IconButton(onClick={navigate("voice")}) { Icon(Icons.Default.Mic, contentDescription = "Open voice assistant", tint = RaphaelCyan) }
    androidx.compose.material3.OutlinedTextField(
     value=command,onValueChange={command=it},modifier=Modifier.weight(1f),
     placeholder={Text("Issue command to Raphael…",style=MaterialTheme.typography.bodySmall)},
@@ -225,7 +229,7 @@ class FeatureConfigStore(context:Context) {
      focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent
     )
    )
-   Button(enabled=command.isNotBlank(),onClick={onSendCommand(command.trim());command="";reactorState="THINKING"},contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) { Text("↑") }
+   Button(enabled=command.isNotBlank(),onClick={onSendCommand(command.trim());command="";reactorState="THINKING"},contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) { Icon(Icons.Default.Send, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Send") }
   }
  }
 }
