@@ -116,7 +116,7 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
  val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   if (uri != null) runCatching {
    val mime = context.contentResolver.getType(uri).orEmpty()
-   require(mime.startsWith("text/") || mime == "application/json" || mime == "application/xml") { "Only plain-text, source-code, Markdown and JSON files are supported. PDF parsing is not enabled yet." }
+   FileAnalysisPolicy.validateMimeType(mime)
    val output = ByteArrayOutputStream()
    context.contentResolver.openInputStream(uri)?.use { input ->
     val buffer = ByteArray(4096)
@@ -125,15 +125,12 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
      val count = input.read(buffer)
      if (count < 0) break
      total += count
-     require(total <= 80000) { "File is larger than the 80 KB analysis limit." }
+     require(total <= FileAnalysisPolicy.MAX_FILE_BYTES) { "File is larger than the 80 KB analysis limit." }
      output.write(buffer, 0, count)
     }
    } ?: error("Could not open selected file.")
    val content = output.toString(Charsets.UTF_8.name())
-   require(!SensitiveContentGuard.containsLikelySensitiveData(content)) { "This file appears to contain credentials or sensitive identifiers; it was not added." }
-   val combined = draft + "\\n\\n[User-selected file content — review before sending]\\n" + content
-   require(combined.length <= 90000) { "Remove some draft text before attaching this file." }
-   draft = combined
+   draft = FileAnalysisPolicy.validateContent(output.size(), content, draft)
    selectedAgent = AgentType.FILE_ANALYSIS
    notice = "File loaded locally. Its text is sent to your cloud provider only if you press Send."
   }.onFailure { notice = it.message ?: "Could not read file." }
