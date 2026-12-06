@@ -12,7 +12,7 @@ The selected provider is attempted first, followed by the persisted provider pri
 Transient network, timeout, rate-limit, and server failures receive bounded retries. After retries, the orchestrator tries the next configured provider, including when a credential or model is rejected. Credentials are never copied between providers. Streaming stops failover after the first emitted token to prevent duplicate partial answers.
 
 ## Requests, context, streaming and agents
-The central ProviderOrchestrator sends the retained conversation context and one of seven instruction profiles: general assistant, research, coding, file analysis, task management, Android operations, and automation. Gemini uses generateContent / streamGenerateContent; OpenAI and OpenRouter use the OpenAI-compatible chat completions interface. Streaming is parsed as server-sent events. Usage metadata is recorded only when returned by the provider; usage history is bounded to 200 metadata-only records.
+The central ProviderOrchestrator sends the retained conversation context and one of seven instruction profiles: general assistant, research, coding, file analysis, task management, Android operations, and automation. Gemini uses generateContent / streamGenerateContent; OpenAI and OpenRouter use the OpenAI-compatible chat completions interface. Streaming is parsed as server-sent events. Usage metadata is recorded when returned by the provider; failures also create metadata-only outcome records. Usage history is bounded to 200 records.
 
 Agent profiles are instruction presets, not execution permissions. They do not independently browse the web, access files, invoke Android APIs, or run automations. Those capabilities require separate tool implementations and explicit permissions in later stages.
 
@@ -20,4 +20,5 @@ Agent profiles are instruction presets, not execution permissions. They do not i
 - The user must supply a valid provider key and exact model ID.
 - Model catalog discovery is not implemented.
 - Chat history is local to the app and this single conversation UI; it is not cloud-synced.
-- Real provider credentials and live generation calls are not exercised by CI. CI validates unit tests, compilation, and APK packaging.
+- CI uses a local MockWebServer to verify provider request paths, credential header placement, response parsing and retryable HTTP errors; it never uses real API credentials or consumes provider quota.
+- Agent profiles are instruction presets, not autonomous tool agents. Research browsing, file-system access, Android actions and automation execution are separate permissioned integrations and are not claimed as implemented by this cloud-engine stage.
