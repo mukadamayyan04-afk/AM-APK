@@ -18,7 +18,8 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var dialog by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
-    var delayMinutes by remember { mutableStateOf("10") }\n    var taskDueMinutes by remember { mutableStateOf("0") }
+    var delayMinutes by remember { mutableStateOf("10") }
+    var taskDueMinutes by remember { mutableStateOf("0") }
     var editingProjectId by remember { mutableStateOf<String?>(null) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
