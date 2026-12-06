@@ -26,22 +26,67 @@ private val RaphaelCyan = Color(0xFF46DFFF)
 private val RaphaelPanel = Color(0xFF10243A)
 
 data class SavedPrompt(val id: String, val name: String, val body: String)
+
 class CustomPromptStore(context: Context) {
-    private val prefs = context.getSharedPreferences("raphael_custom_prompts_v1", Context.MODE_PRIVATE)
-    fun all(): List<SavedPrompt> = runCatching {
-        val a = JSONArray(prefs.getString("items", "[]"))
-        (0 until a.length()).map { val o=a.getJSONObject(it); SavedPrompt(o.getString("id"),o.getString("name"),o.getString("body")) }
-    }.getOrDefault(emptyList())
-    fun activeId() = prefs.getString("active_id", null)
-    fun activePrompt() = all().firstOrNull { it.id == activeId() }
-    fun save(p: SavedPrompt) {
-        val a=JSONArray(); (all().filterNot{it.id==p.id}+p).forEach { a.put(JSONObject().put("id",it.id).put("name",it.name).put("body",it.body)) }
-        prefs.edit().putString("items",a.toString()).apply()
+    private val vault = ai.openraphael.ai.EncryptedLocalVault(
+        context, "raphael_custom_prompts_v2", "raphael.prompts.v2"
+    )
+    private val legacy = context.getSharedPreferences("raphael_custom_prompts_v1", Context.MODE_PRIVATE)
+
+    init {
+        if (vault.read() == null) {
+            val oldItems = legacy.getString("items", null)
+            if (oldItems != null) {
+                val migrated = runCatching {
+                    val document = JSONObject().put("items", JSONArray(oldItems))
+                    legacy.getString("active_id", null)?.let { document.put("active_id", it) }
+                    document.toString()
+                }.getOrNull()
+                if (migrated != null) vault.write(migrated)
+                legacy.edit().clear().commit()
+            }
+        }
     }
-    fun activate(id: String?) { require(id==null || all().any{it.id==id}); prefs.edit().putString("active_id",id).apply() }
+
+    private fun document(): JSONObject =
+        runCatching { JSONObject(vault.read() ?: "{}") }.getOrElse { JSONObject() }
+
+    private fun write(items: List<SavedPrompt>, activeId: String?) {
+        val array = JSONArray()
+        items.takeLast(100).forEach {
+            array.put(JSONObject().put("id", it.id).put("name", it.name).put("body", it.body))
+        }
+        val doc = JSONObject().put("items", array)
+        if (activeId != null) doc.put("active_id", activeId)
+        vault.write(doc.toString())
+    }
+
+    fun all(): List<SavedPrompt> {
+        val array = document().optJSONArray("items") ?: JSONArray()
+        return (0 until array.length()).mapNotNull { index ->
+            runCatching {
+                val item = array.getJSONObject(index)
+                SavedPrompt(item.getString("id"), item.getString("name"), item.getString("body"))
+            }.getOrNull()
+        }
+    }
+
+    fun activeId(): String? = document().optString("active_id").takeIf { it.isNotBlank() && it != "null" }
+    fun activePrompt(): SavedPrompt? = all().firstOrNull { it.id == activeId() }
+
+    fun save(prompt: SavedPrompt) {
+        require(prompt.name.isNotBlank() && prompt.name.length <= 80)
+        require(prompt.body.isNotBlank() && prompt.body.length <= 20000)
+        write(all().filterNot { it.id == prompt.id } + prompt, activeId())
+    }
+
+    fun activate(id: String?) {
+        require(id == null || all().any { it.id == id })
+        write(all(), id)
+    }
+
     fun delete(id: String) {
-        val a=JSONArray(); all().filterNot{it.id==id}.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("body",it.body))}
-        val e=prefs.edit().putString("items",a.toString()); if(activeId()==id)e.remove("active_id"); e.apply()
+        write(all().filterNot { it.id == id }, activeId().takeUnless { it == id })
     }
 }
 
