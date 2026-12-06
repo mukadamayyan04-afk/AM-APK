@@ -1,1 +1,3 @@
-package ai.openraphael.ai\n\n// ChatHistoryStore moved to PersistentMemory.kt and now uses opt-in encrypted storage.\n
+package ai.openraphael.ai
+
+// ChatHistoryStore is implemented in PersistentMemory.kt with opt-in encrypted storage.
