@@ -16,7 +16,7 @@ class ProviderSettingsRepository(private val context:Context) {
  private fun model(id:ProviderId)=stringPreferencesKey(id.wireName+"_model_id")
  private fun endpoint(id:ProviderId)=stringPreferencesKey(id.wireName+"_base_url")
  val settings:Flow<ProviderSettings> = context.providerDataStore.data.map { p ->
-  ProviderSettings(selected=ProviderId.parse(p[selected]?:ProviderId.GEMINI.wireName),
+  ProviderSettings(selected=runCatching { ProviderId.parse(p[selected] ?: ProviderId.GEMINI.wireName) }.getOrDefault(ProviderId.GEMINI),
    models=ProviderId.entries.associateWith{id->ModelConfig(p[model(id)]?:"",p[endpoint(id)]?:"")},
    priority=(p[priority]?.split(",")?.mapNotNull { value -> ProviderId.entries.firstOrNull { it.wireName==value } } ?: ProviderId.priority).let { if(it.toSet()==ProviderId.entries.toSet() && it.size==ProviderId.entries.size) it else ProviderId.priority }).validated()
  }
