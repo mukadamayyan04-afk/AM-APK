@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings\nimport androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -39,7 +40,8 @@ private data class Destination(val route: String, val label: String)
 private val destinations = listOf(
     Destination("home", "Home"),
     Destination("chat", "Chat"),
-    Destination("settings", "Settings"),\n    Destination("memory", "Memory")
+    Destination("memory", "Memory"),
+    Destination("settings", "Settings")
 )
 
 @Composable
@@ -70,6 +72,7 @@ fun RaphaelApp(configRepository: ConfigRepository) {
                     val icon = when (destination.route) {
                         "home" -> Icons.Default.Home
                         "chat" -> Icons.Default.Chat
+                        "memory" -> Icons.Default.Bookmark
                         else -> Icons.Default.Settings
                     }
                     NavigationBarItem(
@@ -95,7 +98,8 @@ fun RaphaelApp(configRepository: ConfigRepository) {
         ) {
             composable("home") { HomeScreen(config.displayName) }
             composable("chat") { CloudChatScreen() }
-            composable("settings") { ProviderCenterScreen() }\n            composable("memory") { MemoryScreen() }
+            composable("memory") { MemoryScreen() }
+            composable("settings") { ProviderCenterScreen() }
         }
     }
 }
@@ -118,17 +122,5 @@ private fun HomeScreen(displayName: String) {
                 Text("Core architecture initialized", color = Color.White)
             }
         }
-    }
-}
-
-@Composable
-private fun FoundationScreen(title: String, description: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Color(0xFFB7C7D9))
     }
 }
