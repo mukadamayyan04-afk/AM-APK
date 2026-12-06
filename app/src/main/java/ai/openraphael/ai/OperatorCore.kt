@@ -69,6 +69,15 @@ object OperatorCore {
         return OperatorProject(UUID.randomUUID().toString(), safeName, safeDescription, now, now)
     }
 
+    fun updateProject(projects: List<OperatorProject>, id: String, name: String, description: String, now: Long): List<OperatorProject> {
+        val safeName = name.trim()
+        val safeDescription = description.trim()
+        require(safeName.isNotEmpty() && safeName.length <= 100 && safeDescription.length <= 2000)
+        require(!SensitiveContentGuard.containsLikelySensitiveData("$safeName $safeDescription"))
+        require(projects.any { it.id == id }) { "Project not found." }
+        return projects.map { if (it.id == id) it.copy(name = safeName, description = safeDescription, updatedAt = now) else it }
+    }
+
     fun createTask(projectId: String?, title: String, details: String, dueAt: Long?, now: Long): OperatorTask {
         val safeTitle = title.trim()
         val safeDetails = details.trim()
