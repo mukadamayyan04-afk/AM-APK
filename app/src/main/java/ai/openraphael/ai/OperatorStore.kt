@@ -17,6 +17,12 @@ class OperatorStore(context: Context) {
         return project
     }
 
+    @Synchronized fun updateProject(id: String, name: String, description: String) {
+        val current = snapshot()
+        write(current.copy(projects = OperatorCore.updateProject(current.projects, id, name, description, System.currentTimeMillis())))
+        log("Project updated", name.trim())
+    }
+
     @Synchronized fun saveTask(projectId: String?, title: String, details: String, dueAt: Long?): OperatorTask {
         val current = snapshot()
         require(projectId == null || current.projects.any { it.id == projectId }) { "Choose an existing project." }
