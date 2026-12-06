@@ -21,6 +21,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var delayMinutes by remember { mutableStateOf("10") }
     var editingProjectId by remember { mutableStateOf<String?>(null) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
+    var projectMenu by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Operator data is encrypted and stored on this device.") }
 
     fun refresh() { snapshot = store.snapshot() }
@@ -99,7 +100,6 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                     OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details (optional)") })
                     if (dialog == "reminder") OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit).take(5) }, label = { Text("Minutes from now") }, singleLine = true)
                     if (dialog == "task" && snapshot.projects.isNotEmpty()) {
-                        var projectMenu by remember { mutableStateOf(false) }
                         Box {
                             OutlinedButton(onClick = { projectMenu = true }) { Text("Project: " + (snapshot.projects.firstOrNull { it.id == selectedProjectId }?.name ?: "Unassigned")) }
                             DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
