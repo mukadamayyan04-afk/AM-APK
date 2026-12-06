@@ -3,6 +3,10 @@ package ai.openraphael
 import ai.openraphael.ai.OperatorLogLevel
 import ai.openraphael.ai.OperatorStore
 import android.content.Intent
+import android.Manifest
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -37,8 +41,21 @@ fun AndroidActionsScreen() {
     LaunchedEffect(Unit) { refreshApps() }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("ANDROID ACTION ENGINE", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Text("PERMISSIONS CENTER", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text("Only user-visible app launches are supported here. Raphael does not read other apps' private data or execute arbitrary shell commands.", style = MaterialTheme.typography.bodySmall)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                val mic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                val notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                Text("Microphone: " + if (mic) "Granted" else "Not granted")
+                Text("Notifications: " + if (notifications) "Enabled" else "Disabled")
+                Text("App access: visible launcher activities only", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                        .onFailure { status = "Could not open Android app settings." }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Open Android permission settings") }
+            }
+        }
         OutlinedButton(onClick = { refreshApps(); status = "Visible launcher apps refreshed." }) { Text("Refresh supported apps") }
         Text("Launchable apps · ${apps.size}", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
