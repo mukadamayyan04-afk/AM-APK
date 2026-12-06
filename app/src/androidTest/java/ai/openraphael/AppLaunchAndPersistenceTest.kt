@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,12 +25,19 @@ class AppLaunchAndPersistenceTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Before
+    fun disableContinuousComposeClock() {
+        compose.mainClock.autoAdvance = false
+    }
+
     @Test
     fun appLaunchesAndSecondaryScreensAreReachable() {
         compose.onNodeWithText("OPENRAPHAEL  ·  SYSTEM ONLINE").assertIsDisplayed()
         compose.onNodeWithText("Explore").performClick()
+        compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("RAPHAEL SYSTEMS").assertIsDisplayed()
         compose.onNodeWithText("Custom Prompt Center").performClick()
+        compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("CUSTOM PROMPT CENTER").assertIsDisplayed()
     }
 
