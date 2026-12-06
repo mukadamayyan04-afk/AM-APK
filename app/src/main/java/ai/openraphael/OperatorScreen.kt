@@ -18,7 +18,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var dialog by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
-    var delayMinutes by remember { mutableStateOf("10") }
+    var delayMinutes by remember { mutableStateOf("10") }\n    var taskDueMinutes by remember { mutableStateOf("0") }
     var editingProjectId by remember { mutableStateOf<String?>(null) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
@@ -31,7 +31,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { title = ""; details = ""; dialog = "project" }, modifier = Modifier.weight(1f)) { Text("New project") }
-            Button(onClick = { title = ""; details = ""; selectedProjectId = null; dialog = "task" }, modifier = Modifier.weight(1f)) { Text("New task") }
+            Button(onClick = { title = ""; details = ""; selectedProjectId = null; taskDueMinutes = "0"; dialog = "task" }, modifier = Modifier.weight(1f)) { Text("New task") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }, modifier = Modifier.weight(1f)) { Text("Reminder") }
@@ -101,6 +101,14 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details (optional)") })
                     if (dialog == "reminder") OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit).take(5) }, label = { Text("Minutes from now") }, singleLine = true)
+                    if (dialog == "task") {
+                        OutlinedTextField(
+                            value = taskDueMinutes,
+                            onValueChange = { taskDueMinutes = it.filter(Char::isDigit).take(6) },
+                            label = { Text("Due in minutes (0 = no due date)") },
+                            singleLine = true
+                        )
+                    }
                     if (dialog == "task" && snapshot.projects.isNotEmpty()) {
                         Box {
                             OutlinedButton(onClick = { projectMenu = true }) { Text("Project: " + (snapshot.projects.firstOrNull { it.id == selectedProjectId }?.name ?: "Unassigned")) }
@@ -118,7 +126,16 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                         when(dialog) {
                             "project" -> store.saveProject(title, details)
                             "editProject" -> store.updateProject(editingProjectId ?: error("Project not selected."), title, details)
-                            "task" -> store.saveTask(selectedProjectId, title, details, null)
+                            "task" -> {
+                                val dueMinutes = taskDueMinutes.toLongOrNull() ?: error("Enter due minutes.")
+                                require(dueMinutes in 0..525600) { "Choose 0 (no due date) or up to one year." }
+                                val dueAt = if (dueMinutes == 0L) null else System.currentTimeMillis() + dueMinutes * 60_000L
+                                store.saveTask(selectedProjectId, title, details, dueAt)
+                                if (dueAt != null) {
+                                    val reminder = store.saveReminder("Task due: $title", details, dueAt)
+                                    ReminderScheduler.schedule(context, reminder)
+                                }
+                            }
                             "reminder" -> {
                                 val minutes = delayMinutes.toLongOrNull() ?: error("Enter reminder minutes.")
                                 require(minutes in 1..525600) { "Choose 1 minute to 1 year." }
