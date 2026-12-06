@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Settings\nimport androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -39,7 +39,7 @@ private data class Destination(val route: String, val label: String)
 private val destinations = listOf(
     Destination("home", "Home"),
     Destination("chat", "Chat"),
-    Destination("settings", "Settings")
+    Destination("settings", "Settings"),\n    Destination("memory", "Memory")
 )
 
 @Composable
@@ -95,7 +95,7 @@ fun RaphaelApp(configRepository: ConfigRepository) {
         ) {
             composable("home") { HomeScreen(config.displayName) }
             composable("chat") { CloudChatScreen() }
-            composable("settings") { ProviderCenterScreen() }
+            composable("settings") { ProviderCenterScreen() }\n            composable("memory") { MemoryScreen() }
         }
     }
 }
