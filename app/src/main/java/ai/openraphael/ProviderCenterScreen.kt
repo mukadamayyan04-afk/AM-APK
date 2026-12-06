@@ -94,7 +94,7 @@ fun ProviderCenterScreen() {
 }
 
 @Composable
-fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "", initialAgent: AgentType = AgentType.GENERAL) {
+fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "", initialAgent: AgentType = AgentType.GENERAL, featureRevision: Int = 0) {
  val context=LocalContext.current
  val featureStore=remember{FeatureConfigStore(context)}
  val settingsRepo= remember { ProviderSettingsRepository(context) }
@@ -143,7 +143,7 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
   }.onFailure { notice = it.message ?: "Document export failed." }
  }
  LaunchedEffect(initialDraft) { if (initialDraft.isNotBlank()) { draft = initialDraft; onDraftConsumed() } }
- Column(Modifier.fillMaxSize().padding(16.dp)) {
+ Column(Modifier.fillMaxSize().imePadding().padding(16.dp)) {
   Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
   Text("Primary: "+settings.selected.wireName+" · History: "+if(historyStore.isEnabled())"ON (encrypted)" else "OFF (not saved)",style=MaterialTheme.typography.bodySmall)
   Text("Emotion cues are tentative text estimates. You can correct Raphael at any time.",style=MaterialTheme.typography.bodySmall)
