@@ -33,7 +33,8 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
    val src=res.body?.source()?:return AiResult.Failure("empty_response","Empty provider response.",true)
    if(stream){val out=StringBuilder();var streamUsage:UsageRecord?=null;while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
     val data=line.removePrefix("data:").trim();if(data=="[DONE]")break
-    val chunk=runCatching{JSONObject(data)}.getOrNull();val u=chunk?.optJSONObject("usage");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("prompt_tokens"),u.optLong("completion_tokens"),System.currentTimeMillis(),"success")\n    val delta=runCatching{chunk?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()}.getOrDefault("")
+    val chunk=runCatching{JSONObject(data)}.getOrNull();val u=chunk?.optJSONObject("usage");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("prompt_tokens"),u.optLong("completion_tokens"),System.currentTimeMillis(),"success")
+    val delta=runCatching{chunk?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
    };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
@@ -53,8 +54,9 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
   http.newCall(req).execute().use { res ->
    if(!res.isSuccessful)return error(res.code)
    val src=res.body?.source()?:return AiResult.Failure("empty_response","Empty provider response.",true)
-   if(stream){val out=StringBuilder();while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
-    val delta=runCatching{JSONObject(line.removePrefix("data:").trim()).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()}.getOrDefault("")
+   if(stream){val out=StringBuilder();var streamUsage:UsageRecord?=null;while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
+    val chunk=runCatching{JSONObject(line.removePrefix("data:").trim())}.getOrNull();val u=chunk?.optJSONObject("usageMetadata");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("promptTokenCount"),u.optLong("candidatesTokenCount"),System.currentTimeMillis(),"success")
+    val delta=runCatching{chunk?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
    };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
