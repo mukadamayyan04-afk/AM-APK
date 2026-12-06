@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun OperatorScreen() {
+fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { OperatorStore(context) }
     var snapshot by remember { mutableStateOf(store.snapshot()) }
@@ -27,6 +27,7 @@ fun OperatorScreen() {
         Text("PERSONAL OPERATOR", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onOpenAndroidActions) { Text("Android actions") }
             Button(onClick = { title = ""; details = ""; dialog = "project" }) { Text("New project") }
             Button(onClick = { title = ""; details = ""; dialog = "task" }) { Text("New task") }
             OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }) { Text("Reminder") }
