@@ -62,6 +62,9 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                         Text(task.title, style = MaterialTheme.typography.titleSmall)
                         if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall)
                         Text("Status: ${task.status.name.replace('_',' ')}", style = MaterialTheme.typography.labelSmall)
+                        task.dueAtEpochMs?.let { due ->
+                            Text("Due: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(due))}", style = MaterialTheme.typography.bodySmall)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (task.status != OperatorTaskStatus.COMPLETED) {
                                 OutlinedButton(onClick = { store.updateTask(task.id, OperatorTaskStatus.COMPLETED); refresh(); status = "Task marked complete." }) { Text("Complete") }
