@@ -84,7 +84,13 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
         else status = "Microphone permission denied; voice standby was not started."
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        status = if (granted) "Notification permission granted. Tap Start voice standby." else "Notifications are disabled. Android may limit visible reminder/voice notices."
+        if (granted) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                startVoiceStandby()
+            } else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            status = "Notification permission is required for the visible voice standby control. Listening was not started."
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -121,7 +127,11 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
                 Text("“Hey Raphael” · “Raphael, wake up”")
                 Text("Listening is opt-in and visible through an ongoing foreground-service notification. Use its Stop listening action to turn the microphone off.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        status = "Enable Raphael notifications in Android settings before starting visible voice standby."
+                    } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         startVoiceStandby()
                     } else audioPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }, modifier = Modifier.fillMaxWidth()) { Text("Start voice standby") }
