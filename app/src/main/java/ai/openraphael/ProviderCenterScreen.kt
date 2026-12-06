@@ -116,7 +116,7 @@ fun CloudChatScreen() {
     val result=orchestrator.stream(ChatRequest(history)) { delta ->
      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
       val last=messages.lastOrNull()
-      if(last?.role=="assistant"){messages[messages.lastIndex]=last.copy(content=last.content+delta);history.save(messages)}
+      if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
      }
     }
     when(result) {

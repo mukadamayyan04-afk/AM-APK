@@ -26,16 +26,16 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
   val base=m.baseUrl.ifBlank{if(id==ProviderId.OPENAI)"https://api.openai.com/v1" else "https://openrouter.ai/api/v1"}.trimEnd('/')
   val msgs=JSONArray().put(JSONObject().put("role","system").put("content",systemInstruction(r.agent)))
   r.messages.forEach{msgs.put(JSONObject().put("role",it.role).put("content",it.content))}
-  val payload=JSONObject().put("model",m.modelId).put("messages",msgs).put("temperature",r.temperature).put("max_tokens",r.maxOutputTokens).put("stream",stream)
+  val payload=JSONObject().put("model",m.modelId).put("messages",msgs).put("temperature",r.temperature).put("max_tokens",r.maxOutputTokens).put("stream",stream).also { if(stream) it.put("stream_options",JSONObject().put("include_usage",true)) }
   val req=Request.Builder().url(base+"/chat/completions").header("Authorization","Bearer "+k).header("Content-Type","application/json").post(payload.toString().toRequestBody("application/json".toMediaType())).build()
   http.newCall(req).execute().use { res ->
    if(!res.isSuccessful)return error(res.code)
    val src=res.body?.source()?:return AiResult.Failure("empty_response","Empty provider response.",true)
-   if(stream){val out=StringBuilder();while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
+   if(stream){val out=StringBuilder();var streamUsage:UsageRecord?=null;while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
     val data=line.removePrefix("data:").trim();if(data=="[DONE]")break
-    val delta=runCatching{JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()}.getOrDefault("")
+    val chunk=runCatching{JSONObject(data)}.getOrNull();val u=chunk?.optJSONObject("usage");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("prompt_tokens"),u.optLong("completion_tokens"),System.currentTimeMillis(),"success")\n    val delta=runCatching{chunk?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
-   };return AiResult.Success(out.toString(),id,m.modelId,null)}
+   };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
    val u=j.optJSONObject("usage");val usage=UsageRecord(id,m.modelId,u?.optLong("prompt_tokens"),u?.optLong("completion_tokens"),System.currentTimeMillis(),"success")
    return if(text.isBlank())AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(text,id,m.modelId,usage)
@@ -56,7 +56,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
    if(stream){val out=StringBuilder();while(!src.exhausted()){val line=src.readUtf8Line()?:continue;if(!line.startsWith("data:"))continue
     val delta=runCatching{JSONObject(line.removePrefix("data:").trim()).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
-   };return AiResult.Success(out.toString(),id,m.modelId,null)}
+   };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
    val u=j.optJSONObject("usageMetadata");val usage=UsageRecord(id,m.modelId,u?.optLong("promptTokenCount"),u?.optLong("candidatesTokenCount"),System.currentTimeMillis(),"success")
    return if(text.isBlank())AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(text,id,m.modelId,usage)

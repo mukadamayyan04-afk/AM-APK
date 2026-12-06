@@ -10,7 +10,7 @@ class ProviderOrchestrator(private val settings:()->ProviderSettings,private val
  suspend fun stream(request:ChatRequest,onDelta:suspend(String)->Unit)=run(request,true,onDelta)
  suspend fun test(id:ProviderId):AiResult {
   val s=settings().validated();val key=keys.get(id.wireName)?:return AiResult.Failure("missing_key","Save this provider API key first.",false)
-  return providers.getValue(id).testConnection(s.models[id]?:ModelConfig(),key)
+  val result=providers.getValue(id).testConnection(s.models[id]?:ModelConfig(),key)\n  if(result is AiResult.Success)result.usage?.let(usage::record)\n  return result
  }
  private suspend fun run(r:ChatRequest,stream:Boolean,onDelta:suspend(String)->Unit):AiResult {
   val s=settings().validated();val order=listOf(s.selected)+s.priority.filterNot{it==s.selected}
