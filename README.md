@@ -1,16 +1,18 @@
 # OpenRaphael
 
-OpenRaphael is an Android-first personal AI assistant project adapted from reusable OpenJarvis architecture.
+OpenRaphael is an Android-first personal AI assistant adapted from reusable OpenJarvis architecture. The implementation lives in this repository; OpenJarvis is an upstream reference only.
 
-## Current foundation
+## Current Android capabilities
 
-- Native Android app: Kotlin + Jetpack Compose
-- Application ID: `ai.openraphael`
-- Minimum Android version: API 26
-- Navigation: Home, Chat, Settings
-- Persistent non-secret preferences: Android Preferences DataStore
-- Approved cloud provider order: Gemini, OpenAI, OpenRouter
-- Provider secrets are not part of app configuration and must be stored through Android Keystore-backed storage in the provider implementation stage.
+- Kotlin + Jetpack Compose app, application ID `ai.openraphael`, minimum Android API 26.
+- Cloud providers: Gemini, OpenAI and OpenRouter. No Claude provider and no local LLM inference/fallback.
+- Provider credentials encrypted with Android Keystore-backed AES-GCM.
+- Streaming chat, bounded retries, provider fallback and selectable role-specific agent profiles.
+- Emotional response guidance based on tentative phrase-based sentiment cues; never claims consciousness or human feelings.
+- Manual, searchable, editable and deletable long-term memory for preferences, projects, tasks and notes.
+- Memory and opted-in conversation history encrypted at rest. Conversation history is OFF by default.
+- Likely credentials and sensitive identifiers are blocked from memory/history storage.
+- Home, Chat, Memory and Settings navigation.
 
 ## Build
 
@@ -25,10 +27,15 @@ gradle :app:testDebugUnitTest
 gradle :app:assembleDebug
 ```
 
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. CI publishes it as the `openraphael-debug-apk` artifact for 14 days.
 
-## Scope honesty
+## Important limits
 
-This repository currently contains the Android foundation only. Chat, cloud provider calls, voice, Android actions, account sign-in, and the upstream React UI have not yet been integrated. The frontend reuse boundary and backend integration strategy are documented in [docs/FOUNDATION.md](docs/FOUNDATION.md) and [frontend/README.md](frontend/README.md).
+- Users must provide their own provider API key and exact model ID.
+- Emotion cues are estimates from message text, not reliable mind-reading or diagnosis.
+- Only user-submitted memory entries are saved; relevant matches may be sent to the selected cloud provider with a chat request.
+- Conversation history requires explicit opt-in and is stored only on this device.
+- Agent profiles are not autonomous execution tools. Web research, arbitrary file access, Android actions and automation execution need separate permissioned integrations.
+- No consciousness, human emotions, or personal attachment is claimed.
 
-OpenJarvis is an upstream reference; implementation changes belong in this repository. Original upstream local-model source files are not modified or deleted.
+See [docs/FOUNDATION.md](docs/FOUNDATION.md) and [docs/CLOUD_ENGINE.md](docs/CLOUD_ENGINE.md).
