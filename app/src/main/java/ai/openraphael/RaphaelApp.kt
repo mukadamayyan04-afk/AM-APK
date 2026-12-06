@@ -106,6 +106,7 @@ private val mainDestinations=listOf(
 @Composable private fun ExploreScreen(context:android.content.Context,featureRevision:Int,navigate:(String)->Unit) {
  val store=remember{FeatureConfigStore(context)}
  val links=listOf(
+  ExploreLink("settings","Settings","App preferences and configuration",true),
   ExploreLink("agents","Agent Center","Specialist assistant profiles",store.enabled("agents")),
   ExploreLink("automation","Automation Center","Scheduled reminders",store.enabled("automation")),
   ExploreLink("memory","Memory Center","Saved memories and conversation history",store.enabled("memory")),
