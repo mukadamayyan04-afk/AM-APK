@@ -62,7 +62,7 @@ class FeatureConfigStore(context:Context) {
  fun set(id:String,v:Boolean){p.edit().putBoolean(id,v).apply()}
 }
 
-@Composable fun HomeDashboard(displayName:String,context:Context,navigate:(String)->Unit) {
+@Composable fun HomeDashboard(displayName:String,context:Context,featureRevision:Int,navigate:(String)->Unit) {
  val t=rememberInfiniteTransition(label="reactor")
  val pulse by t.animateFloat(.95f,1.05f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="pulse")
  val featureStore=remember{FeatureConfigStore(context)}
@@ -127,7 +127,7 @@ class FeatureConfigStore(context:Context) {
  }
 }
 
-@Composable fun FeatureConfigurationScreen(context:Context) {
+@Composable fun FeatureConfigurationScreen(context:Context,onChanged:()->Unit = {}) {
  val store=remember{FeatureConfigStore(context)}; var rev by remember{mutableIntStateOf(0)}
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   ScreenHeading("FEATURE CONFIGURATION","Module switches, configuration and implementation status")
@@ -136,7 +136,7 @@ class FeatureConfigStore(context:Context) {
    items(flags,key={it.id}){f->val on=remember(rev,f.id){store.enabled(f.id)}
     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){
      Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-      Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(f.title,fontWeight=FontWeight.SemiBold);Text(f.detail,style=MaterialTheme.typography.bodySmall)};Switch(on,{store.set(f.id,it);rev++})}
+      Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(f.title,fontWeight=FontWeight.SemiBold);Text(f.detail,style=MaterialTheme.typography.bodySmall)};Switch(on,{store.set(f.id,it);rev++;onChanged()})}
       Text("Status: "+f.status,color=RaphaelCyan,style=MaterialTheme.typography.labelSmall)
      }
     }
