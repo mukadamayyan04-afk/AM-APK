@@ -34,5 +34,6 @@ class ProviderKeyStore(context:Context) {
    c.doFinal(Base64.decode(p[1],Base64.NO_WRAP)).toString(Charsets.UTF_8)
   }.getOrNull()
  }
- fun has(provider:String):Boolean = !get(provider).isNullOrBlank()\n fun remove(provider:String){require(provider in setOf("gemini","openai","openrouter"));prefs.edit().remove(provider).apply()}
+ fun has(provider:String):Boolean = !get(provider).isNullOrBlank()
+ fun remove(provider:String){require(provider in setOf("gemini","openai","openrouter"));prefs.edit().remove(provider).apply()}
 }

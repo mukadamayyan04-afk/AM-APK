@@ -91,7 +91,8 @@ fun CloudChatScreen() {
  val keys= remember { ProviderKeyStore(context) }
  val usage= remember { UsageLogger(context) }
  val orchestrator= remember(settings) { ProviderOrchestrator({settings},keys,usage=usage) }
- val history= remember { ChatHistoryStore(context) }\n val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(history.load()) } }
+ val historyStore= remember { ChatHistoryStore(context) }
+ val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
@@ -109,11 +110,11 @@ fun CloudChatScreen() {
   }
   OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
   Button(enabled=!busy&&draft.isNotBlank(),onClick={
-   val text=draft.trim();draft="";messages.add(ChatMessage("user",text));history.save(messages);busy=true;notice="Connecting to configured cloud providers…"
+   val text=draft.trim();draft="";messages.add(ChatMessage("user",text));historyStore.save(messages);busy=true;notice="Connecting to configured cloud providers…"
    scope.launch {
-    val history=messages.toList()
+    val historyMessages=messages.toList()
     messages.add(ChatMessage("assistant",""))
-    val result=orchestrator.stream(ChatRequest(history)) { delta ->
+    val result=orchestrator.stream(ChatRequest(historyMessages)) { delta ->
      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
       val last=messages.lastOrNull()
       if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
