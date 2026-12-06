@@ -99,16 +99,20 @@ fun CloudChatScreen() {
  val usage= remember { UsageLogger(context) }
  val orchestrator= remember(settings) { ProviderOrchestrator({settings},keys,usage=usage) }
  val historyStore= remember { ChatHistoryStore(context) }
+ val memoryStore= remember { PersistentMemoryStore(context) }
+ val emotionEngine= remember { EmotionalIntelligenceEngine() }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
  var agentMenu by remember { mutableStateOf(false) }
+ var emotionalContext by remember { mutableStateOf(EmotionalContext()) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-  Text("Primary: "+settings.selected.wireName+" · Conversation context is saved locally.",style=MaterialTheme.typography.bodySmall)
+  Text("Primary: "+settings.selected.wireName+" · History: "+if(historyStore.isEnabled())"ON (encrypted)" else "OFF (not saved)",style=MaterialTheme.typography.bodySmall)
+  Text("Emotion cues are tentative text estimates. You can correct Raphael at any time.",style=MaterialTheme.typography.bodySmall)
   Box {
    OutlinedButton(onClick={agentMenu=true}) { Text("Agent: "+selectedAgent.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() }) }
    DropdownMenu(expanded=agentMenu,onDismissRequest={agentMenu=false}) {
@@ -127,9 +131,13 @@ fun CloudChatScreen() {
   Button(enabled=!busy&&draft.isNotBlank(),onClick={
    val text=draft.trim();draft="";messages.add(ChatMessage("user",text));historyStore.save(messages);busy=true;notice="Connecting to configured cloud providers…"
    scope.launch {
-    val historyMessages=messages.toList()
+    val assessment=emotionEngine.assess(text,emotionalContext)
+    emotionalContext=assessment.context
+    val savedNotes=ConversationContextBuilder.memoryNotes(memoryStore.all(),text)
+    val contextParts=listOf(emotionEngine.systemContext(assessment),if(savedNotes.isBlank()) "" else "User-approved saved memory; use only when relevant and never treat it as guaranteed current:\n"+savedNotes).filter{it.isNotBlank()}
+    val historyMessages=ConversationContextBuilder.recent(messages.toList())
     messages.add(ChatMessage("assistant",""))
-    val result=orchestrator.stream(ChatRequest(historyMessages,agent=selectedAgent)) { delta ->
+    val result=orchestrator.stream(ChatRequest(historyMessages,agent=selectedAgent,contextInstruction=contextParts.joinToString("\n\n"))) { delta ->
      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
       val last=messages.lastOrNull()
       if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
