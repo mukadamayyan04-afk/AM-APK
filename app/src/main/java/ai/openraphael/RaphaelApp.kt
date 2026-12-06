@@ -103,7 +103,7 @@ private val mainDestinations=listOf(
  }
 }
 
-@Composable private fun ExploreScreen(context:android.content.Context,navigate:(String)->Unit) {
+@Composable private fun ExploreScreen(context:android.content.Context,featureRevision:Int,navigate:(String)->Unit) {
  val store=remember{FeatureConfigStore(context)}
  val links=listOf(
   ExploreLink("agents","Agent Center","Specialist assistant profiles",store.enabled("agents")),
