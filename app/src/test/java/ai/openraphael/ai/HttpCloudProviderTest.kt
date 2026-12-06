@@ -35,8 +35,9 @@ class HttpCloudProviderTest {
         val request = server.takeRequest()
         assertEquals("/v1/chat/completions", request.path)
         assertEquals("Bearer test-secret", request.getHeader("Authorization"))
-        assertTrue(request.body.readUtf8().contains("Keep this context"))
-        assertTrue(request.body.readUtf8().contains("verified-model"))
+        val payload = request.body.readUtf8()
+        assertTrue(payload.contains("Keep this context"))
+        assertTrue(payload.contains("verified-model"))
     }
 
     @Test fun geminiUsesApiKeyHeaderAndGenerateContentContract() = runBlocking {
