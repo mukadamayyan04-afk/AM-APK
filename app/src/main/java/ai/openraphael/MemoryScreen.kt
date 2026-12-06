@@ -27,7 +27,7 @@ fun MemoryScreen() {
     fun refresh() { entries = memory.search(query) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("RAPHAEL MEMORY", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-        Text("Nothing is added to long-term memory automatically. Save only information you choose.")
+        Text("Nothing is added to long-term memory automatically. Save only information you choose. Matching saved notes may be included in requests to your selected cloud AI provider.")
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Conversation history")
