@@ -46,8 +46,7 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
         TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (result == TextToSpeech.SUCCESS) {
-                val available = TextToSpeech(context).voices
-            }
+                }
         }
     }
 
