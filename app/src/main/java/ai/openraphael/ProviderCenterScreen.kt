@@ -131,7 +131,9 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
    } ?: error("Could not open selected file.")
    val content = output.toString(Charsets.UTF_8.name())
    require(!SensitiveContentGuard.containsLikelySensitiveData(content)) { "This file appears to contain credentials or sensitive identifiers; it was not added." }
-   draft = (draft + "\\n\\n[User-selected file content — review before sending]\\n" + content).take(90000)
+   val combined = draft + "\\n\\n[User-selected file content — review before sending]\\n" + content
+   require(combined.length <= 90000) { "Remove some draft text before attaching this file." }
+   draft = combined
    selectedAgent = AgentType.FILE_ANALYSIS
    notice = "File loaded locally. Its text is sent to your cloud provider only if you press Send."
   }.onFailure { notice = it.message ?: "Could not read file." }
