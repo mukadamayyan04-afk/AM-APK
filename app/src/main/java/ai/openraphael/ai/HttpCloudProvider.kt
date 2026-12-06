@@ -48,7 +48,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
   val base=m.baseUrl.ifBlank{"https://generativelanguage.googleapis.com/v1beta"}.trimEnd('/')
   val contents=JSONArray()
   r.messages.forEach{val role=if(it.role=="assistant")"model" else "user";contents.put(JSONObject().put("role",role).put("parts",JSONArray().put(JSONObject().put("text",it.content))))}
-  val payload=JSONObject().put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",systemInstruction(r.agent)))))
+  val payload=JSONObject().put("systemInstruction",JSONObject().put("parts",JSONArray().put(JSONObject().put("text",systemInstruction(r)))))
    .put("contents",contents).put("generationConfig",JSONObject().put("temperature",r.temperature).put("maxOutputTokens",r.maxOutputTokens))
   val action=if(stream)"streamGenerateContent?alt=sse" else "generateContent"
   val url=base+"/models/"+m.modelId+":"+action
