@@ -98,7 +98,8 @@ object OperatorCore {
     }
 
     fun addActivity(snapshot: OperatorSnapshot, level: OperatorLogLevel, action: String, result: String, now: Long): OperatorSnapshot {
-        val safeAction = action.trim().take(120)
+        val rawAction = action.trim().take(120)
+        val safeAction = if (SensitiveContentGuard.containsLikelySensitiveData(rawAction)) "Sensitive action omitted" else rawAction
         val safeResult = result.trim().take(240)
         val safeLog = if (SensitiveContentGuard.containsLikelySensitiveData("$safeAction $safeResult")) "Sensitive content omitted" else safeResult
         return snapshot.copy(activity = (snapshot.activity + OperatorActivity(UUID.randomUUID().toString(), level, safeAction, safeLog, now)).takeLast(300))
