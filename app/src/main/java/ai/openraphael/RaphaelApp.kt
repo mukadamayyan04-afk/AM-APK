@@ -78,7 +78,7 @@ private val mainDestinations=listOf(
     )
    }
    composable("voice"){VoiceScreenWithVisualizer{text->pendingVoiceText=text;nav.navigate("chat"){launchSingleTop=true}}}
-   composable("operator"){OperatorScreen(onOpenAndroidActions={nav.navigate("permissions")})}
+   composable("operator"){OperatorScreen(onOpenAndroidActions={if(featureStore.enabled("android_actions")) nav.navigate("permissions")})}
    composable("agents"){AgentCenterScreen{nav.navigate("chat")}}
    composable("automation"){AutomationCenterScreen(context){nav.navigate("operator")}}
    composable("memory"){MemoryScreen()}
@@ -101,7 +101,7 @@ private val mainDestinations=listOf(
 @Composable private fun ExploreScreen(context:android.content.Context,navigate:(String)->Unit) {
  val store=remember{FeatureConfigStore(context)}
  val links=listOf(
-  ExploreLink("agents","Agent Center","Specialist assistant profiles",true),
+  ExploreLink("agents","Agent Center","Specialist assistant profiles",store.enabled("agents")),
   ExploreLink("automation","Automation Center","Scheduled reminders",store.enabled("automation")),
   ExploreLink("memory","Memory Center","Saved memories and conversation history",store.enabled("memory")),
   ExploreLink("providers","AI Provider Center","Cloud providers and API settings",true),
