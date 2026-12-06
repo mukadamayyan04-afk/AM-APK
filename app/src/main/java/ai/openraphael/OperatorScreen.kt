@@ -19,6 +19,8 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var delayMinutes by remember { mutableStateOf("10") }
+    var editingProjectId by remember { mutableStateOf<String?>(null) }
+    var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf("Operator data is encrypted and stored on this device.") }
 
     fun refresh() { snapshot = store.snapshot() }
@@ -29,7 +31,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onOpenAndroidActions) { Text("Android actions") }
             Button(onClick = { title = ""; details = ""; dialog = "project" }) { Text("New project") }
-            Button(onClick = { title = ""; details = ""; dialog = "task" }) { Text("New task") }
+            Button(onClick = { title = ""; details = ""; selectedProjectId = null; dialog = "task" }) { Text("New task") }
             OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }) { Text("Reminder") }
         }
         Text("Projects · ${snapshot.projects.size}", style = MaterialTheme.typography.titleMedium)
@@ -38,6 +40,14 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                 Column(Modifier.padding(12.dp)) {
                     Text(project.name, style = MaterialTheme.typography.titleSmall)
                     if (project.description.isNotBlank()) Text(project.description, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { editingProjectId = project.id; title = project.name; details = project.description; dialog = "editProject" }) { Text("Edit") }
+                        OutlinedButton(onClick = {
+                            runCatching { store.deleteProject(project.id) }
+                                .onSuccess { refresh(); status = "Project deleted." }
+                                .onFailure { status = it.message ?: "Could not delete project." }
+                        }) { Text("Delete") }
+                    }
                 }
             }
         }
@@ -88,7 +98,16 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details (optional)") })
                     if (dialog == "reminder") OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit).take(5) }, label = { Text("Minutes from now") }, singleLine = true)
-                    if (dialog == "task" && snapshot.projects.isNotEmpty()) Text("Tasks are currently unassigned unless linked in a future project editor.", style = MaterialTheme.typography.bodySmall)
+                    if (dialog == "task" && snapshot.projects.isNotEmpty()) {
+                        var projectMenu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { projectMenu = true }) { Text("Project: " + (snapshot.projects.firstOrNull { it.id == selectedProjectId }?.name ?: "Unassigned")) }
+                            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                                DropdownMenuItem(text = { Text("Unassigned") }, onClick = { selectedProjectId = null; projectMenu = false })
+                                snapshot.projects.forEach { project -> DropdownMenuItem(text = { Text(project.name) }, onClick = { selectedProjectId = project.id; projectMenu = false }) }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -96,7 +115,8 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                     runCatching {
                         when(dialog) {
                             "project" -> store.saveProject(title, details)
-                            "task" -> store.saveTask(null, title, details, null)
+                            "editProject" -> store.updateProject(editingProjectId ?: error("Project not selected."), title, details)
+                            "task" -> store.saveTask(selectedProjectId, title, details, null)
                             "reminder" -> {
                                 val minutes = delayMinutes.toLongOrNull() ?: error("Enter reminder minutes.")
                                 require(minutes in 1..525600) { "Choose 1 minute to 1 year." }
@@ -106,7 +126,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                         }
                     }.onSuccess {
                         refresh()
-                        status = when(dialog) { "project" -> "Project saved."; "task" -> "Task saved."; else -> "Reminder scheduled. Android may deliver it later than requested." }
+                        status = when(dialog) { "project" -> "Project saved."; "editProject" -> "Project updated."; "task" -> "Task saved."; else -> "Reminder scheduled. Android may deliver it later than requested." }
                         dialog = ""
                     }.onFailure { status = it.message ?: "Could not save." }
                 }) { Text("Save") }
