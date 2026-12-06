@@ -42,4 +42,4 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. CI pub
 - Agent profiles are not autonomous execution tools. Web research, arbitrary file access, Android actions and automation execution need separate permissioned integrations.
 - No consciousness, human emotions, or personal attachment is claimed.
 
-Reminder timing is deferrable, offline speech recognition is not guaranteed, and physical-device voice testing remains required. See [docs/FOUNDATION.md](docs/FOUNDATION.md), [docs/CLOUD_ENGINE.md](docs/CLOUD_ENGINE.md) and [docs/OPERATOR_VOICE.md](docs/OPERATOR_VOICE.md).
+Reminder timing is deferrable, offline speech recognition is not guaranteed, and physical-device voice testing remains required. See [docs/FOUNDATION.md](docs/FOUNDATION.md), [docs/CLOUD_ENGINE.md](docs/CLOUD_ENGINE.md) and [docs/OPERATOR_VOICE.md](docs/OPERATOR_VOICE.md) and [docs/DEVICE_TEST_CHECKLIST.md](docs/DEVICE_TEST_CHECKLIST.md).
