@@ -19,10 +19,14 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 
-private data class Destination(val route:String,val label:String)\nprivate data class ExploreLink(val route:String,val title:String,val detail:String,val enabled:Boolean)
+private data class Destination(val route:String,val label:String,val feature:String)
+private data class ExploreLink(val route:String,val title:String,val detail:String,val enabled:Boolean)
 private val mainDestinations=listOf(
- Destination("home","Home"),Destination("chat","Chat"),Destination("voice","Voice"),
- Destination("operator","Tasks"),Destination("explore","Explore")
+ Destination("home","Home","home"),
+ Destination("chat","Chat","chat"),
+ Destination("voice","Voice","voice"),
+ Destination("operator","Tasks","tasks"),
+ Destination("explore","Explore","explore")
 )
 
 @Composable fun RaphaelTheme(content:@Composable()->Unit) {
@@ -36,7 +40,8 @@ private val mainDestinations=listOf(
 @Composable fun RaphaelApp(configRepository:ConfigRepository) {
  val context=LocalContext.current
  val config by configRepository.config.collectAsState(initial=AppConfig())
- val nav= rememberNavController()
+ val featureStore=remember{FeatureConfigStore(context)}
+ val nav=rememberNavController()
  var pendingVoiceText by remember{mutableStateOf("")}
  val entry by nav.currentBackStackEntryAsState()
  val route=entry?.destination?.route
@@ -44,20 +49,34 @@ private val mainDestinations=listOf(
   containerColor=MaterialTheme.colorScheme.background,
   bottomBar={
    NavigationBar(containerColor=Color(0xFF0B1B2D)){
-    mainDestinations.forEach{d->
-     val icon=when(d.route){"home"->Icons.Default.Home;"chat"->Icons.Default.Chat;"voice"->Icons.Default.RecordVoiceOver;"operator"->Icons.Default.Assignment;else->Icons.Default.Explore}
-     NavigationBarItem(selected=route==d.route,onClick={nav.navigate(d.route){popUpTo(nav.graph.findStartDestination().id){saveState=true};launchSingleTop=true;restoreState=true}},icon={Icon(icon,contentDescription=d.label)},label={Text(d.label)})
+    mainDestinations.filter{it.route=="home" || it.route=="explore" || featureStore.enabled(it.feature)}.forEach{d->
+     val icon=when(d.route) {
+      "home"->Icons.Default.Home
+      "chat"->Icons.Default.Chat
+      "voice"->Icons.Default.RecordVoiceOver
+      "operator"->Icons.Default.Assignment
+      else->Icons.Default.Explore
+     }
+     NavigationBarItem(
+      selected=route==d.route,
+      onClick={nav.navigate(d.route){popUpTo(nav.graph.findStartDestination().id){saveState=true};launchSingleTop=true;restoreState=true}},
+      icon={Icon(icon,contentDescription=d.label)},label={Text(d.label)}
+     )
     }
    }
   }
  ){padding->
   NavHost(navController=nav,startDestination="home",modifier=Modifier.padding(padding)){
-   composable("home"){HomeDashboard(config.displayName){nav.navigate(it)}}
+   composable("home"){HomeDashboard(config.displayName,context){nav.navigate(it)}}
    composable("chat"){
-    val active=remember{CustomPromptStore(context)}
-    CloudChatScreen(initialDraft=pendingVoiceText,onDraftConsumed={pendingVoiceText=""},activeCustomPrompt=active.activePrompt()?.body.orEmpty())
+    val promptStore=remember{CustomPromptStore(context)}
+    CloudChatScreen(
+     initialDraft=pendingVoiceText,
+     onDraftConsumed={pendingVoiceText=""},
+     activeCustomPrompt=promptStore.activePrompt()?.body.orEmpty()
+    )
    }
-   composable("voice"){VoiceScreenWithVisualizer { text->pendingVoiceText=text;nav.navigate("chat"){launchSingleTop=true} }}
+   composable("voice"){VoiceScreenWithVisualizer{text->pendingVoiceText=text;nav.navigate("chat"){launchSingleTop=true}}}
    composable("operator"){OperatorScreen(onOpenAndroidActions={nav.navigate("permissions")})}
    composable("agents"){AgentCenterScreen{nav.navigate("chat")}}
    composable("automation"){AutomationCenterScreen(context){nav.navigate("operator")}}
@@ -78,7 +97,7 @@ private val mainDestinations=listOf(
  }
 }
 
-@Composable private fun ExploreScreen(context:android.content.Context,navigate:(String)->Unit){
+@Composable private fun ExploreScreen(context:android.content.Context,navigate:(String)->Unit) {
  val store=remember{FeatureConfigStore(context)}
  val links=listOf(
   ExploreLink("agents","Agent Center","Specialist assistant profiles",true),
@@ -96,24 +115,31 @@ private val mainDestinations=listOf(
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
    items(links.filter{it.enabled},key={it.route}){item->
     Card(onClick={navigate(item.route)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF10243A))){
-     Column(Modifier.padding(14.dp)){Text(item.title,color=Color(0xFF46DFFF),style=MaterialTheme.typography.titleMedium);Text(item.detail,style=MaterialTheme.typography.bodySmall)}
+     Column(Modifier.padding(14.dp)){
+      Text(item.title,color=Color(0xFF46DFFF),style=MaterialTheme.typography.titleMedium)
+      Text(item.detail,style=MaterialTheme.typography.bodySmall)
+     }
     }
    }
   }
  }
 }
 
-@Composable private fun VoiceScreenWithVisualizer(onSend:(String)->Unit){
+@Composable private fun VoiceScreenWithVisualizer(onSend:(String)->Unit) {
  val transition=androidx.compose.animation.core.rememberInfiniteTransition(label="voice")
- val values=(0..5).map{index->
-  val h by transition.animateFloat(12f,if(index%2==0)38f else 27f,androidx.compose.animation.core.infiniteRepeatable(
-   androidx.compose.animation.core.tween(450+index*90,delayMillis=index*70),
-   androidx.compose.animation.core.RepeatMode.Reverse),label="bar$index")
+ val heights=(0..5).map{index->
+  val h by transition.animateFloat(
+   12f,if(index%2==0)38f else 27f,
+   androidx.compose.animation.core.infiniteRepeatable(
+    androidx.compose.animation.core.tween(450+index*90,delayMillis=index*70),
+    androidx.compose.animation.core.RepeatMode.Reverse
+   ),label="bar"+index
+  )
   h
  }
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-   values.forEach{height->Surface(Modifier.padding(horizontal=4.dp).width(5.dp).height(height.dp),shape=MaterialTheme.shapes.small,color=Color(0xFF46DFFF)){}}
+   heights.forEach{height->Surface(Modifier.padding(horizontal=4.dp).width(5.dp).height(height.dp),shape=MaterialTheme.shapes.small,color=Color(0xFF46DFFF)){}}
   }
   VoiceOperatorScreen(onSend)
  }
