@@ -1,5 +1,7 @@
 package ai.openraphael.ai
 
+import java.net.URI
+
 enum class ProviderId(val wireName:String) {
  GEMINI("gemini"), OPENAI("openai"), OPENROUTER("openrouter");
  companion object { val priority=listOf(GEMINI,OPENAI,OPENROUTER); fun parse(s:String)=entries.firstOrNull{it.wireName==s} ?: error("Unsupported provider") }
@@ -20,7 +22,16 @@ data class ProviderSettings(val selected:ProviderId=ProviderId.GEMINI,val models
   models.forEach { (provider, model) ->
    val pattern = if(provider==ProviderId.GEMINI) Regex("[A-Za-z0-9._-]{1,160}") else Regex("[A-Za-z0-9._:/-]{1,160}")
    require(model.modelId.isBlank() || model.modelId.matches(pattern)) { "Invalid model identifier for "+provider.wireName }
-   require(model.baseUrl.isBlank() || model.baseUrl.startsWith("https://")) { "Provider endpoint must use HTTPS" }
+   if (model.baseUrl.isNotBlank()) {
+    val endpoint = runCatching { URI(model.baseUrl) }.getOrNull()
+        ?: throw IllegalArgumentException("Invalid provider endpoint")
+    require(endpoint.scheme.equals("https", ignoreCase = true) && !endpoint.host.isNullOrBlank()) {
+        "Provider endpoint must be an absolute HTTPS URL"
+    }
+    require(endpoint.userInfo == null && endpoint.query == null && endpoint.fragment == null) {
+        "Provider endpoint cannot contain credentials, query parameters, or fragments"
+    }
+   }
   }
   return this
  }
