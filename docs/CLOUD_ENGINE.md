@@ -1,26 +1,23 @@
 # OpenRaphael Cloud AI Engine
 
 ## Supported providers
+The Android runtime supports exactly Gemini, OpenAI, and OpenRouter, in that default priority order. Claude/Anthropic is excluded. Local LLM inference and local-model fallback are not activated; original local-model source files are preserved.
 
-The Android runtime supports exactly Gemini, OpenAI, and OpenRouter. Claude/Anthropic is not included. Local LLM inference and local-model fallback are not activated; upstream local-model source files are left untouched.
+## Credentials and configuration
+Open Settings → Cloud Providers. Enter the provider-issued API key and exact model ID, then save. Model IDs are blank by default: Raphael never invents or silently substitutes model names. Optional endpoint overrides must use HTTPS. API credentials are encrypted with AES-GCM using a non-exportable Android Keystore key; only ciphertext is stored in app-private preferences. Keys are never included in logs.
 
-## Configuration
+## Routing and availability
+The selected provider is attempted first, followed by the persisted provider priority. A provider is considered configured only when both a credential and model ID exist. The availability snapshot is a local configuration check, not a claim that the provider's servers are reachable. Use Test connection for a real minimal generation request; this may consume provider quota.
 
-Open Settings → Cloud Providers. Save an API key, exact provider-issued model ID, and optional HTTPS base URL. Model identifiers intentionally default to blank: Raphael does not guess model names. Provider credentials are encrypted using an AES-GCM key held by Android Keystore; only ciphertext is stored in app-private preferences. Keys are never included in usage logs.
+Transient network, timeout, rate-limit, and server failures receive bounded retries. After retries, the orchestrator tries the next configured provider, including when a credential or model is rejected. Credentials are never copied between providers. Streaming stops failover after the first emitted token to prevent duplicate partial answers.
 
-Primary provider is attempted first. Remaining providers follow the persisted priority order, but only when a credential and model ID are configured. Transient network, timeout, rate-limit, and server errors receive bounded retries; non-retryable authorization/configuration errors stop fallback. A stream that has already emitted text is not retried or failed over, preventing duplicated partial answers.
+## Requests, context, streaming and agents
+The central ProviderOrchestrator sends the retained conversation context and one of seven instruction profiles: general assistant, research, coding, file analysis, task management, Android operations, and automation. Gemini uses generateContent / streamGenerateContent; OpenAI and OpenRouter use the OpenAI-compatible chat completions interface. Streaming is parsed as server-sent events. Usage metadata is recorded only when returned by the provider; usage history is bounded to 200 metadata-only records.
 
-## Requests and agents
-
-The central ProviderOrchestrator sends the conversation history and one of seven agent instruction profiles: general assistant, research, coding, file analysis, task management, Android operations, and automation. Agent profiles define behavior only; they do not grant file access, Android permissions, or execution tools. Android actions require separate native implementation and user permission.
-
-Gemini uses its generateContent / streamGenerateContent API. OpenAI and OpenRouter use the OpenAI-compatible chat completions interface. Streaming is parsed as server-sent events. Usage metadata is recorded when the provider returns it; usage history is bounded to 200 records and excludes prompts and completions.
+Agent profiles are instruction presets, not execution permissions. They do not independently browse the web, access files, invoke Android APIs, or run automations. Those capabilities require separate tool implementations and explicit permissions in later stages.
 
 ## Honest limitations
-
-- A provider test is a real minimal generation request and may consume provider quota.
-- The user must enter a currently valid model ID and their own API key.
-- Model discovery/catalog sync is not implemented; no model ID is fabricated.
-- Chat history is retained locally in app-private storage for this single conversation UI. It is not cloud-synced.
-- Agent execution tools, research browsing, file pickers/analysis pipelines, Android actions, and automation runners are separate stages and are not claimed operational here.
-- Real provider credentials and live provider calls have not been exercised by CI. CI validates compilation, unit tests, and APK packaging only.
+- The user must supply a valid provider key and exact model ID.
+- Model catalog discovery is not implemented.
+- Chat history is local to the app and this single conversation UI; it is not cloud-synced.
+- Real provider credentials and live generation calls are not exercised by CI. CI validates unit tests, compilation, and APK packaging.
