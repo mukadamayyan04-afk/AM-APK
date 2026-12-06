@@ -26,7 +26,7 @@ fun ProviderCenterScreen() {
  var selected by remember(current) { mutableStateOf(current.selected) }
  var priority by remember(current) { mutableStateOf(current.priority) }
  val secrets= remember { mutableStateMapOf<ProviderId,String>() }
- var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }
+ var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }\n var usageItems by remember { mutableStateOf(usage.snapshot()) }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Text("CLOUD PROVIDERS",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
@@ -80,6 +80,11 @@ fun ProviderCenterScreen() {
   }
   Text(status,style=MaterialTheme.typography.bodyMedium)
   Text("Fallback order: "+priority.joinToString(" → "){it.wireName})
+  Text("Usage records (latest 10)",style=MaterialTheme.typography.titleMedium)
+  OutlinedButton(onClick={usageItems=usage.snapshot()}) { Text("Refresh usage logs") }
+  usageItems.takeLast(10).reversed().forEach { item ->
+   Text(item.provider.wireName+" · "+item.modelId+" · in "+(item.inputTokens?.toString() ?: "n/a")+" · out "+(item.outputTokens?.toString() ?: "n/a")+" · "+item.outcome,style=MaterialTheme.typography.bodySmall)
+  }
   Text("Usage records are metadata-only. Chat content and API keys are not written to usage logs.",style=MaterialTheme.typography.bodySmall)
  }
 }
