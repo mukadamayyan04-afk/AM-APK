@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Before
@@ -42,9 +41,7 @@ class AppLaunchAndPersistenceTest {
         compose.mainClock.advanceTimeBy(1_000)
         println("QA_NAV: assert Explore")
         compose.onNodeWithText("RAPHAEL SYSTEMS").assertIsDisplayed()
-        println("QA_NAV: scroll to Settings")
-        compose.onNodeWithText("Settings").performScrollTo()
-        println("QA_NAV: click Settings")
+        println("QA_NAV: click visible Settings item")
         compose.onNodeWithText("Settings").performClick()
         println("QA_NAV: advance Settings transition")
         compose.mainClock.advanceTimeBy(1_000)
