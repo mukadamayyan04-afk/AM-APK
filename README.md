@@ -34,6 +34,17 @@ gradle :app:assembleDebug
 
 The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. CI publishes it as the `openraphael-debug-apk` artifact for 14 days.
 
+## Signed release APK
+
+A signed release workflow is available under **Actions → Signed Android release → Run workflow**. Before running it, configure these repository Actions secrets:
+
+- `ANDROID_KEYSTORE_BASE64`: Base64-encoded contents of your own Android signing keystore.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: signing key alias.
+- `ANDROID_KEY_PASSWORD`: key password.
+
+Create and retain your own keystore securely; never commit it or paste passwords into chat. Keep a protected backup: losing the keystore can prevent future updates from being accepted as updates to the same Play-distributed app. The workflow checks the APK signature before publishing the artifact. Until all four secrets are configured and the workflow succeeds, there is no signed release APK.
+
 ## Important limits
 
 - Users must provide their own provider API key and exact model ID.
