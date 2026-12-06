@@ -26,7 +26,8 @@ fun ProviderCenterScreen() {
  var selected by remember(current) { mutableStateOf(current.selected) }
  var priority by remember(current) { mutableStateOf(current.priority) }
  val secrets= remember { mutableStateMapOf<ProviderId,String>() }
- var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }\n var usageItems by remember { mutableStateOf(usage.snapshot()) }
+ var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }
+ var usageItems by remember { mutableStateOf(usage.snapshot()) }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Text("CLOUD PROVIDERS",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
@@ -100,7 +101,9 @@ fun CloudChatScreen() {
  val historyStore= remember { ChatHistoryStore(context) }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf("") }
- var busy by remember { mutableStateOf(false) }\n var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }\n var agentMenu by remember { mutableStateOf(false) }
+ var busy by remember { mutableStateOf(false) }
+ var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
+ var agentMenu by remember { mutableStateOf(false) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().padding(16.dp)) {
