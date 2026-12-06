@@ -91,7 +91,7 @@ fun ProviderCenterScreen() {
 }
 
 @Composable
-fun CloudChatScreen() {
+fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}) {
  val context=LocalContext.current
  val settingsRepo= remember { ProviderSettingsRepository(context) }
  val settings by settingsRepo.settings.collectAsState(initial=ProviderSettings())
@@ -102,7 +102,8 @@ fun CloudChatScreen() {
  val memoryStore= remember { PersistentMemoryStore(context) }
  val emotionEngine= remember { EmotionalIntelligenceEngine() }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
- var draft by remember { mutableStateOf("") }
+ var draft by remember { mutableStateOf(initialDraft) }
+ LaunchedEffect(initialDraft) { if (initialDraft.isNotBlank()) { draft = initialDraft; onDraftConsumed() } }
  var busy by remember { mutableStateOf(false) }
  var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
  var agentMenu by remember { mutableStateOf(false) }
