@@ -175,7 +175,7 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
     val assessment=emotionEngine.assess(text,emotionalContext)
     emotionalContext=assessment.context
     val savedNotes=ConversationContextBuilder.memoryNotes(memoryStore.all(),text)
-    val contextParts=listOf(emotionEngine.systemContext(assessment),if(savedNotes.isBlank()) "" else "User-approved saved memory; use only when relevant and never treat it as guaranteed current:\n"+savedNotes).filter{it.isNotBlank()}
+    val contextParts=listOf(emotionEngine.systemContext(assessment),if(savedNotes.isBlank()) "" else "User-approved saved memory; use only when relevant and never treat it as guaranteed current:\n"+savedNotes,if(activeCustomPrompt.isBlank()) "" else "User-activated custom instructions (additional to Raphael defaults):\n"+activeCustomPrompt).filter{it.isNotBlank()}
     val historyMessages=ConversationContextBuilder.recent(messages.toList())
     messages.add(ChatMessage("assistant",""))
     val result=orchestrator.stream(ChatRequest(historyMessages,agent=selectedAgent,contextInstruction=contextParts.joinToString("\n\n"))) { delta ->
