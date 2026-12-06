@@ -32,7 +32,7 @@ class AppLaunchAndPersistenceTest {
         compose.mainClock.autoAdvance = false
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun appLaunchesAndSecondaryScreensAreReachable() {
         compose.onNodeWithText("OPENRAPHAEL  ·  SYSTEM ONLINE").assertIsDisplayed()
         compose.onNodeWithText("Explore").performClick()
@@ -46,7 +46,7 @@ class AppLaunchAndPersistenceTest {
         compose.onNodeWithText("CUSTOM PROMPT CENTER").assertIsDisplayed()
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun customPromptsAndFeatureFlagsPersistAcrossStoreInstances() {
         context.getSharedPreferences("raphael_custom_prompts_v1", 0).edit().clear().commit()
         context.getSharedPreferences("raphael_custom_prompts_v2", 0).edit().clear().commit()
@@ -76,28 +76,37 @@ class AppLaunchAndPersistenceTest {
         assertTrue(FeatureConfigStore(context).enabled("voice"))
     }
 
-    @Test
+    @Test(timeout = 120_000)
     fun encryptedMemoryAndProviderCredentialsSurviveStoreRecreation() {
+        println("QA_TRACE: memory clear begin")
         val memory = PersistentMemoryStore(context)
         memory.clear()
+        println("QA_TRACE: memory clear done; save begin")
         memory.save(MemoryCategory.PROJECT, "QA project", "Persisted on-device test entry.")
         assertEquals("Persisted on-device test entry.", PersistentMemoryStore(context).all().single().content)
+        println("QA_TRACE: memory save/read done; clear begin")
         PersistentMemoryStore(context).clear()
         assertTrue(PersistentMemoryStore(context).all().isEmpty())
 
+        println("QA_TRACE: memory clear done; operator begin")
         val operator = OperatorStore(context)
         operator.clearAll()
         val project = operator.saveProject("QA operator", "Encrypted task persistence")
         operator.saveTask(project.id, "Verify tasks", "Saved through OperatorStore", null)
         assertEquals("Verify tasks", OperatorStore(context).snapshot().tasks.single().title)
         OperatorStore(context).clearAll()
+        println("QA_TRACE: operator done; provider keystore begin")
 
         val prefs = context.getSharedPreferences("raphael_provider_secrets", 0)
         prefs.edit().remove("gemini").commit()
         val keys = ProviderKeyStore(context)
+        println("QA_TRACE: provider key put begin")
         keys.put("gemini", "instrumentation-test-secret")
+        println("QA_TRACE: provider key put done; get begin")
         assertEquals("instrumentation-test-secret", ProviderKeyStore(context).get("gemini"))
+        println("QA_TRACE: provider key get done; remove begin")
         ProviderKeyStore(context).remove("gemini")
         assertNull(ProviderKeyStore(context).get("gemini"))
+        println("QA_TRACE: provider keystore test done")
     }
 }
