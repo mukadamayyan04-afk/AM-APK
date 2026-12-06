@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 
-private data class Destination(val route:String,val label:String)
+private data class Destination(val route:String,val label:String)\nprivate data class ExploreLink(val route:String,val title:String,val detail:String,val enabled:Boolean)
 private val mainDestinations=listOf(
  Destination("home","Home"),Destination("chat","Chat"),Destination("voice","Voice"),
  Destination("operator","Tasks"),Destination("explore","Explore")
@@ -42,9 +42,6 @@ private val mainDestinations=listOf(
  val route=entry?.destination?.route
  Scaffold(
   containerColor=MaterialTheme.colorScheme.background,
-  topBar={SmallTopAppBar(title={Text("RAPHAEL",color=Color(0xFF46DFFF))},actions={
-   TextButton(onClick={nav.navigate("settings"){launchSingleTop=true}}){Text("SETTINGS")}
-  })},
   bottomBar={
    NavigationBar(containerColor=Color(0xFF0B1B2D)){
     mainDestinations.forEach{d->
@@ -84,22 +81,22 @@ private val mainDestinations=listOf(
 @Composable private fun ExploreScreen(context:android.content.Context,navigate:(String)->Unit){
  val store=remember{FeatureConfigStore(context)}
  val links=listOf(
-  Triple("agents","Agent Center","Specialist assistant profiles",true),
-  Triple("automation","Automation Center","Scheduled reminders",store.enabled("automation")),
-  Triple("memory","Memory Center","Saved memories and conversation history",store.enabled("memory")),
-  Triple("providers","AI Provider Center","Cloud providers and API settings",true),
-  Triple("permissions","Permissions Center","Supported Android actions",store.enabled("android_actions")),
-  Triple("activity","Activity Logs","Execution reports and local event history",true),
-  Triple("settings","Settings","App preferences and configuration",true),
-  Triple("features","Feature Configuration","Module switches and status",true),
-  Triple("prompts","Custom Prompt Center","Your saved assistant instructions",true)
+  ExploreLink("agents","Agent Center","Specialist assistant profiles",true),
+  ExploreLink("automation","Automation Center","Scheduled reminders",store.enabled("automation")),
+  ExploreLink("memory","Memory Center","Saved memories and conversation history",store.enabled("memory")),
+  ExploreLink("providers","AI Provider Center","Cloud providers and API settings",true),
+  ExploreLink("permissions","Permissions Center","Supported Android actions",store.enabled("android_actions")),
+  ExploreLink("activity","Activity Logs","Execution reports and local event history",true),
+  ExploreLink("settings","Settings","App preferences and configuration",true),
+  ExploreLink("features","Feature Configuration","Module switches and status",true),
+  ExploreLink("prompts","Custom Prompt Center","Your saved assistant instructions",true)
  )
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   ScreenHeading("RAPHAEL SYSTEMS","All assistant modules and controls")
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   items(links.filter{it.third},key={it.first}){item->
-    Card(onClick={navigate(item.first)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF10243A))){
-     Column(Modifier.padding(14.dp)){Text(item.second,color=Color(0xFF46DFFF),style=MaterialTheme.typography.titleMedium);Text(item.third,style=MaterialTheme.typography.bodySmall)}
+   items(links.filter{it.enabled},key={it.route}){item->
+    Card(onClick={navigate(item.route)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF10243A))){
+     Column(Modifier.padding(14.dp)){Text(item.title,color=Color(0xFF46DFFF),style=MaterialTheme.typography.titleMedium);Text(item.detail,style=MaterialTheme.typography.bodySmall)}
     }
    }
   }
