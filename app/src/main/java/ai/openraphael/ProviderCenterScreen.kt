@@ -91,7 +91,7 @@ fun CloudChatScreen() {
  val keys= remember { ProviderKeyStore(context) }
  val usage= remember { UsageLogger(context) }
  val orchestrator= remember(settings) { ProviderOrchestrator({settings},keys,usage=usage) }
- val messages= remember { mutableStateListOf<ChatMessage>() }
+ val history= remember { ChatHistoryStore(context) }\n val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(history.load()) } }
  var draft by remember { mutableStateOf("") }
  var busy by remember { mutableStateOf(false) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
@@ -109,19 +109,19 @@ fun CloudChatScreen() {
   }
   OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
   Button(enabled=!busy&&draft.isNotBlank(),onClick={
-   val text=draft.trim();draft="";messages.add(ChatMessage("user",text));busy=true;notice="Connecting to configured cloud providers…"
+   val text=draft.trim();draft="";messages.add(ChatMessage("user",text));history.save(messages);busy=true;notice="Connecting to configured cloud providers…"
    scope.launch {
     val history=messages.toList()
     messages.add(ChatMessage("assistant",""))
     val result=orchestrator.stream(ChatRequest(history)) { delta ->
      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
       val last=messages.lastOrNull()
-      if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
+      if(last?.role=="assistant"){messages[messages.lastIndex]=last.copy(content=last.content+delta);history.save(messages)}
      }
     }
     when(result) {
-     is AiResult.Success -> {if(messages.lastOrNull()?.content.isNullOrBlank())messages[messages.lastIndex]=ChatMessage("assistant",result.text);notice="Connected via "+result.provider.wireName}
-     is AiResult.Failure -> {messages.removeAt(messages.lastIndex);notice=result.message}
+     is AiResult.Success -> {if(messages.lastOrNull()?.content.isNullOrBlank())messages[messages.lastIndex]=ChatMessage("assistant",result.text);history.save(messages);notice="Connected via "+result.provider.wireName}
+     is AiResult.Failure -> {messages.removeAt(messages.lastIndex);history.save(messages);notice=result.message}
     }
     busy=false
    }

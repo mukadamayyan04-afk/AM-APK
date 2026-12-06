@@ -15,17 +15,17 @@ class ProviderOrchestrator(private val settings:()->ProviderSettings,private val
  private suspend fun run(r:ChatRequest,stream:Boolean,onDelta:suspend(String)->Unit):AiResult {
   val s=settings().validated();val order=listOf(s.selected)+s.priority.filterNot{it==s.selected}
   var last:AiResult=AiResult.Failure("no_provider","No configured cloud provider is available.",false)
-  for(id in order) {
+  var emittedFromStream=false\n  for(id in order) {
    val key=keys.get(id.wireName)?:continue;val model=s.models[id]?:continue;if(model.modelId.isBlank())continue
    var attempt=0
    do {
-    val provider=providers.getValue(id);last=if(stream)provider.stream(r,model,key,onDelta) else provider.complete(r,model,key)
+    val provider=providers.getValue(id);last=if(stream)provider.stream(r,model,key) { delta -> emittedFromStream=true; onDelta(delta) } else provider.complete(r,model,key)
     if(last is AiResult.Success){last.usage?.let(usage::record);return last}
     val failure=last as AiResult.Failure
     if(!failure.retryable||attempt>=2)break
     delay(500L*(attempt+1));attempt++
    }while(true)
-   if(last is AiResult.Failure&&!last.retryable)return last
+   if(last is AiResult.Failure&&(!last.retryable||emittedFromStream))return last
   }
   return last
  }

@@ -17,7 +17,11 @@ data class ModelConfig(val modelId:String="",val baseUrl:String="")
 data class ProviderSettings(val selected:ProviderId=ProviderId.GEMINI,val models:Map<ProviderId,ModelConfig> = ProviderId.entries.associateWith{ModelConfig()},val priority:List<ProviderId> = ProviderId.priority) {
  fun validated():ProviderSettings {
   require(priority.size==3 && priority.toSet()==ProviderId.entries.toSet()) { "Priority must contain all supported providers exactly once" }
-  models.values.forEach { require(it.modelId.isBlank() || it.modelId.matches(Regex("[A-Za-z0-9._:/-]{1,160}"))); require(it.baseUrl.isBlank() || it.baseUrl.startsWith("https://")) }
+  models.forEach { (provider, model) ->
+   val pattern = if(provider==ProviderId.GEMINI) Regex("[A-Za-z0-9._-]{1,160}") else Regex("[A-Za-z0-9._:/-]{1,160}")
+   require(model.modelId.isBlank() || model.modelId.matches(pattern)) { "Invalid model identifier for "+provider.wireName }
+   require(model.baseUrl.isBlank() || model.baseUrl.startsWith("https://")) { "Provider endpoint must use HTTPS" }
+  }
   return this
  }
 }
