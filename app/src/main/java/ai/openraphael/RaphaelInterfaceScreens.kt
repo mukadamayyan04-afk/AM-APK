@@ -3,6 +3,7 @@ package ai.openraphael
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import ai.openraphael.ai.AgentType
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,12 +98,32 @@ class FeatureConfigStore(context:Context) {
  }
 }
 
-@Composable fun AgentCenterScreen(openChat:()->Unit) {
- val agents=listOf("General Assistant","Research","Coding","File Analysis","Task Management","Android Operations","Automation")
+@Composable fun AgentCenterScreen(openAgent:(AgentType)->Unit) {
+ val agents=listOf(
+  AgentType.GENERAL to "Everyday conversation and problem solving",
+  AgentType.RESEARCH to "Research planning and fact/uncertainty separation",
+  AgentType.CODING to "Code drafting, explanation and review",
+  AgentType.FILE_ANALYSIS to "Analysis of files you explicitly select",
+  AgentType.TASK_MANAGEMENT to "Project planning and actionable task breakdown",
+  AgentType.ANDROID_OPERATIONS to "Supported, permissioned Android operations",
+  AgentType.AUTOMATION to "Safe reminder and automation planning"
+ )
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-  ScreenHeading("AGENT CENTER","Role-based cloud assistant profiles")
-  Text("Profiles guide the selected provider; they do not independently execute tools or bypass permissions.",style=MaterialTheme.typography.bodySmall)
-  agents.forEachIndexed{i,name->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){Text("0"+(i+1),color=RaphaelCyan);Spacer(Modifier.width(12.dp));Text(name,Modifier.weight(1f));TextButton(onClick=openChat){Text("Open chat")}}}}
+  ScreenHeading("AGENT CENTER","Choose a specialist profile for your next chat")
+  Text("Profiles guide the selected cloud provider; they do not independently execute tools or bypass permissions.",style=MaterialTheme.typography.bodySmall)
+  agents.forEachIndexed { index, item ->
+   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)) {
+    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+     Text("0"+(index+1),color=RaphaelCyan)
+     Spacer(Modifier.width(12.dp))
+     Column(Modifier.weight(1f)) {
+      Text(item.first.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() },fontWeight=FontWeight.SemiBold)
+      Text(item.second,style=MaterialTheme.typography.bodySmall)
+     }
+     TextButton(onClick={openAgent(item.first)}) { Text("Select") }
+    }
+   }
+  }
  }
 }
 
