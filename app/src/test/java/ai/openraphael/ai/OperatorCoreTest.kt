@@ -48,7 +48,9 @@ class OperatorCoreTest {
         var snapshot = OperatorSnapshot()
         repeat(350) { snapshot = OperatorCore.addActivity(snapshot, OperatorLogLevel.INFO, "status", "ok", it.toLong()) }
         assertEquals(300, snapshot.activity.size)
-        assertFalse(OperatorCore.addActivity(snapshot, OperatorLogLevel.INFO, "api_key: hidden", "password: hidden", 999L).activity.last().result.contains("password"))
+        val sanitized = OperatorCore.addActivity(snapshot, OperatorLogLevel.INFO, "api_key: hidden", "password: hidden", 999L).activity.last()
+        assertFalse(sanitized.result.contains("password"))
+        assertFalse(sanitized.action.contains("api_key"))
         repeat(110) { snapshot = OperatorCore.addReport(snapshot, "operation", "SUCCESS", "complete", it.toLong()) }
         assertEquals(100, snapshot.reports.size)
     }
