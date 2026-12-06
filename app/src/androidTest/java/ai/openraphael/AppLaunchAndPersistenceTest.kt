@@ -34,7 +34,7 @@ class AppLaunchAndPersistenceTest {
     @Test(timeout = 120_000)
     fun appLaunchesAndSecondaryScreensAreReachable() {
         println("QA_NAV: assert home")
-        compose.onNodeWithText("OPENRAPHAEL  ·  SYSTEM ONLINE").assertIsDisplayed()
+        compose.onNodeWithText("OPENRAPHAEL · READY").assertIsDisplayed()
         println("QA_NAV: click Explore")
         compose.onNodeWithText("Explore").performClick()
         println("QA_NAV: advance Explore transition")
