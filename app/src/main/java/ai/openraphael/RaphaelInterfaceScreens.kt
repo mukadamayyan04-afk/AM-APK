@@ -87,7 +87,7 @@ class FeatureConfigStore(context:Context) {
   }
   Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
    if(featureStore.enabled("tasks")) DashTile("TASKS","Projects and reminders",Modifier.weight(1f)){navigate("operator")}
-   DashTile("AGENTS","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
+   if(featureStore.enabled("agents")) DashTile("AGENTS","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
   }
  }
 }
