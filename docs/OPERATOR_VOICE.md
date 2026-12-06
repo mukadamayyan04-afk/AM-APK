@@ -2,7 +2,7 @@
 
 ## Operator core
 - Projects, tasks, reminders, execution reports and Raphael-owned activity records are stored in an encrypted Android Keystore-backed local vault.
-- Projects can be created, edited and deleted when no tasks remain linked. Tasks can be linked to a project, marked complete or deleted.
+- Projects can be created, edited and deleted when no tasks remain linked. Tasks can be linked to a project, given a due time (minutes from now), marked complete or deleted. Saving a task with a due time also creates a linked due reminder.
 - Reminders are the currently supported scheduled automation: the user explicitly saves each reminder, then Raphael schedules it through Android WorkManager and restores enabled reminders on app launch. No arbitrary background macros, unattended app launches or unrestricted automation rules are implemented. WorkManager is deferrable: Android battery policies, Doze, OEM restrictions and scheduler load can delay delivery. This is not an exact-alarm guarantee.
 - Notification delivery requires Android notification permission and the app's notification channel to remain enabled. A report records whether the notification was submitted or blocked.
 
