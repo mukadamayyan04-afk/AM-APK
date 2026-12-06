@@ -22,3 +22,13 @@ Agent profiles are instruction presets, not execution permissions. They do not i
 - Chat history is local to the app and this single conversation UI; it is not cloud-synced.
 - CI uses a local MockWebServer to verify provider request paths, credential header placement, response parsing and retryable HTTP errors; it never uses real API credentials or consumes provider quota.
 - Agent profiles are instruction presets, not autonomous tool agents. Research browsing, file-system access, Android actions and automation execution are separate permissioned integrations and are not claimed as implemented by this cloud-engine stage.
+
+## Stage 3 — emotional context and memory
+- The chat client adds an explicit, bounded conversation-guidance field to provider requests. The guidance is generated from transparent phrase-based sentiment/emotion cues and is not a diagnosis or certainty.
+- Signals include positive, sadness, frustration, confusion and stress; response style adapts to the cue. Light humor is optional and limited to positive, low-stakes messages.
+- The prompt explicitly prohibits claims of consciousness, human feelings, personal attachment, or pressure to continue chatting.
+- Long-term memory is separate from conversation history. Only manually submitted memory entries are stored, categorized as preferences, projects, tasks or notes. Search results are retrieved only when relevant to the current user query.
+- Memory and opted-in chat history are encrypted with AES-GCM using non-exportable Android Keystore keys. Conversation history is OFF by default. Turning it OFF clears stored history. The prior silently persisted plaintext history preference file is cleared when the new store is initialized.
+- Likely credentials, bearer tokens, private-key headers, payment-card-like numbers, email addresses and phone-number-like strings are blocked from memory writes and history snapshots. If a sensitive-looking item appears in a conversation snapshot, the entire snapshot is cleared rather than retaining adjacent turns.
+- Memory UI supports explicit create, search, edit, delete and delete-all. Relevant saved notes may be included in requests to the configured cloud provider; this is disclosed in the Memory screen. No memory item is auto-created from chat.
+- The memory and context features are local-device persistence; no account sync or cross-device restore is claimed.
