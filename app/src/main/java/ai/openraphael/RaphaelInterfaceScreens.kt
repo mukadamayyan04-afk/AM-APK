@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.*
 
 private val RaphaelCyan = Color(0xFF46DFFF)
@@ -107,33 +108,124 @@ class FeatureConfigStore(context:Context) {
  fun set(id:String,v:Boolean){p.edit().putBoolean(id,v).apply()}
 }
 
-@Composable fun HomeDashboard(displayName:String,context:Context,featureRevision:Int,navigate:(String)->Unit) {
- val t=rememberInfiniteTransition(label="reactor")
- val pulse by t.animateFloat(.95f,1.05f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="pulse")
+@Composable fun HomeDashboard(
+ displayName:String,
+ context:Context,
+ featureRevision:Int,
+ navigate:(String)->Unit,
+ onSendCommand:(String)->Unit
+) {
  val featureStore=remember{FeatureConfigStore(context)}
- Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF06111F),Color(0xFF0D2941)))).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-  Text("OPENRAPHAEL  ·  SYSTEM ONLINE",color=RaphaelCyan,fontWeight=FontWeight.Bold)
-  Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
-   Box(Modifier.size(230.dp).scale(pulse).border(1.dp,RaphaelCyan.copy(alpha=.5f),CircleShape),contentAlignment=Alignment.Center) {
-    Box(Modifier.size(190.dp).border(1.dp,Color(0xFF438BFF),CircleShape),contentAlignment=Alignment.Center) {
-     Surface(Modifier.size(145.dp),shape=CircleShape,color=Color(0xFF123D5B),border=androidx.compose.foundation.BorderStroke(2.dp,RaphaelCyan)) {
+ var reactorState by remember{mutableStateOf("IDLE")}
+ var command by remember{mutableStateOf("")}
+ var clock by remember{mutableStateOf(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()))}
+ var date by remember{mutableStateOf(java.text.SimpleDateFormat("MMM dd",java.util.Locale.getDefault()).format(java.util.Date()).uppercase())}
+ val transition=rememberInfiniteTransition(label="dashboard-reactor")
+ val pulse by transition.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="corePulse")
+ LaunchedEffect(Unit) {
+  while(true) {
+   val now=java.util.Date()
+   clock=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
+   date=java.text.SimpleDateFormat("MMM dd",java.util.Locale.getDefault()).format(now).uppercase()
+   kotlinx.coroutines.delay(15_000)
+  }
+ }
+ val stateColor=when(reactorState) {
+  "THINKING"->Color(0xFF98D0DA)
+  "EXECUTING"->Color(0xFFF3BF26)
+  "ERROR"->Color(0xFFFF897D)
+  else->RaphaelCyan
+ }
+ val status=when(reactorState) {
+  "LISTENING"->"Voice standby is controlled from the Voice screen."
+  "THINKING"->"Raphael is preparing a response when you send a chat."
+  "SPEAKING"->"Speech output is available from the Voice screen."
+  "EXECUTING"->"Operator actions require supported permissions and confirmation."
+  "ERROR"->"No operation is running. Check provider and permission settings."
+  else->"Raphael dashboard ready. Choose a module or start a chat."
+ }
+ Column(
+  Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF060A14),Color(0xFF0B1221),Color(0xFF071321)))).padding(horizontal=16.dp, vertical=12.dp),
+  verticalArrangement=Arrangement.spacedBy(15.dp)
+ ) {
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.size(36.dp).border(1.dp,RaphaelCyan.copy(alpha=.55f),CircleShape),contentAlignment=Alignment.Center) {
+     Text("◎",color=RaphaelCyan,style=MaterialTheme.typography.titleLarge)
+    }
+    Column {
+     Text("RAPHAEL",color=Color.White,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+     Text("OPENRAPHAEL · READY",color=Color(0xFF2EE6A6),style=MaterialTheme.typography.labelSmall)
+    }
+   }
+   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(horizontalAlignment=Alignment.End) {
+     Text(clock,color=Color.White,style=MaterialTheme.typography.titleSmall)
+     Text("$date · LOCAL",color=Color(0xFF98D0DA),style=MaterialTheme.typography.labelSmall)
+    }
+    IconButton(onClick={navigate("settings")}) { Text("⚙",color=Color(0xFF98D0DA),style=MaterialTheme.typography.titleLarge) }
+   }
+  }
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)) {
+    Text("Good day, ${displayName.ifBlank{"Sir"}}.",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+    Text(status,color=Color(0xFF98D0DA),style=MaterialTheme.typography.bodySmall)
+   }
+   Surface(shape=RoundedCornerShape(50),color=stateColor.copy(alpha=.14f),border=androidx.compose.foundation.BorderStroke(1.dp,stateColor.copy(alpha=.65f))) {
+    Text(reactorState,Modifier.padding(horizontal=11.dp,vertical=6.dp),color=stateColor,style=MaterialTheme.typography.labelSmall)
+   }
+  }
+  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   Box(Modifier.size(250.dp).background(Color(0xFF04070E),CircleShape).border(1.dp,Color(0xFF18334A),CircleShape),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(214.dp).background(RaphaelCyan.copy(alpha=.035f),CircleShape).border(1.dp,stateColor.copy(alpha=.5f),CircleShape).scale(pulse))
+    Box(Modifier.size(184.dp).border(2.dp,Color(0xFF46DFFF).copy(alpha=.55f),CircleShape).scale(1.02f/pulse))
+    Box(Modifier.size(146.dp).border(1.dp,stateColor.copy(alpha=.7f),CircleShape),contentAlignment=Alignment.Center) {
+     Surface(Modifier.size(102.dp).scale(pulse),shape=CircleShape,color=Color(0xFF123D5B),border=androidx.compose.foundation.BorderStroke(2.dp,stateColor)) {
       Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-       Text("R",style=MaterialTheme.typography.displayLarge,color=Color.White)
-       Text("AI CORE",color=RaphaelCyan,style=MaterialTheme.typography.labelSmall)
+       Text("R",color=Color.White,style=MaterialTheme.typography.displayLarge)
+       Text("AI CORE",color=stateColor,style=MaterialTheme.typography.labelSmall)
       }
      }
     }
    }
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
+    listOf("IDLE","LISTENING","THINKING","SPEAKING","EXECUTING","ERROR").forEach { state ->
+     val active=reactorState==state
+     TextButton(onClick={reactorState=state},contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp),colors=ButtonDefaults.textButtonColors(contentColor=if(active)stateColor else Color(0xFF98D0DA))) {
+      Text(state,style=MaterialTheme.typography.labelSmall)
+     }
+    }
+   }
   }
-  Text("Welcome, "+displayName,style=MaterialTheme.typography.headlineSmall,color=Color.White)
-  Text("Your personal AI operator dashboard",color=Color(0xFFB5C7D9))
-  Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   if(featureStore.enabled("chat")) DashTile("AI CHAT","Start conversation",Modifier.weight(1f)){navigate("chat")}
-   if(featureStore.enabled("voice")) DashTile("VOICE","Speak with Raphael",Modifier.weight(1f)){navigate("voice")}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   DashTile("PROVIDER","Manage cloud AI",Modifier.weight(1f)){navigate("providers")}
+   DashTile("MEMORY","Saved context",Modifier.weight(1f)){navigate("memory")}
+   DashTile("TASKS","Projects & reminders",Modifier.weight(1f)){navigate("operator")}
   }
-  Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-   if(featureStore.enabled("tasks")) DashTile("TASKS","Projects and reminders",Modifier.weight(1f)){navigate("operator")}
-   if(featureStore.enabled("agents")) DashTile("AGENTS","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   Text("QUICK COMMANDS",color=Color(0xFF98D0DA),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    DashTile("AGENT CENTER","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
+    DashTile("PROMPT EDITOR","Custom instructions",Modifier.weight(1f)){navigate("prompts")}
+   }
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    DashTile("DIAGNOSTICS","Activity reports",Modifier.weight(1f)){navigate("activity")}
+    DashTile("PRIVACY GUARD","Permissions",Modifier.weight(1f)){navigate("permissions")}
+   }
+  }
+  Row(Modifier.fillMaxWidth().background(Color(0xFF10192D),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFF18334A),RoundedCornerShape(12.dp)).padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+   IconButton(onClick={navigate("voice")}) { Text("🎙",style=MaterialTheme.typography.titleMedium) }
+   androidx.compose.material3.OutlinedTextField(
+    value=command,onValueChange={command=it},modifier=Modifier.weight(1f),
+    placeholder={Text("Issue command to Raphael…",style=MaterialTheme.typography.bodySmall)},
+    singleLine=true,shape=RoundedCornerShape(8.dp),
+    colors=OutlinedTextFieldDefaults.colors(
+     focusedBorderColor=RaphaelCyan,unfocusedBorderColor=Color.Transparent,
+     focusedTextColor=Color.White,unfocusedTextColor=Color.White,
+     focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent
+    )
+   )
+   Button(enabled=command.isNotBlank(),onClick={onSendCommand(command.trim());command="";reactorState="THINKING"},contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) { Text("↑") }
   }
  }
 }
