@@ -73,6 +73,7 @@ fun ProviderCenterScreen() {
         .onFailure{status="Priority update failed: "+(it.message ?: "invalid settings")}
       }
      }) { Text("Move to highest priority") }
+     if(keys.has(id.wireName)) OutlinedButton(onClick={keys.remove(id.wireName);status=id.wireName+" credential removed."}) { Text("Remove saved API key") }
      Text(if(keys.has(id.wireName)) "Credential: saved" else "Credential: not configured",style=MaterialTheme.typography.bodySmall)
     }
    }
