@@ -94,7 +94,7 @@ fun ProviderCenterScreen() {
 }
 
 @Composable
-fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}) {
+fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "") {
  val context=LocalContext.current
  val settingsRepo= remember { ProviderSettingsRepository(context) }
  val settings by settingsRepo.settings.collectAsState(initial=ProviderSettings())
