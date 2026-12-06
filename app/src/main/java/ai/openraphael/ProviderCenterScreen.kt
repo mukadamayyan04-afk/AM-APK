@@ -106,6 +106,12 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
  val emotionEngine= remember { EmotionalIntelligenceEngine() }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf(initialDraft) }
+ var busy by remember { mutableStateOf(false) }
+ var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
+ var agentMenu by remember { mutableStateOf(false) }
+ var emotionalContext by remember { mutableStateOf(EmotionalContext()) }
+ var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
+ val scope= rememberCoroutineScope()
  var pendingExport by remember { mutableStateOf("") }
  val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   if (uri != null) runCatching {
@@ -137,12 +143,6 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
   }.onFailure { notice = it.message ?: "Document export failed." }
  }
  LaunchedEffect(initialDraft) { if (initialDraft.isNotBlank()) { draft = initialDraft; onDraftConsumed() } }
- var busy by remember { mutableStateOf(false) }
- var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
- var agentMenu by remember { mutableStateOf(false) }
- var emotionalContext by remember { mutableStateOf(EmotionalContext()) }
- var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
- val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
   Text("Primary: "+settings.selected.wireName+" · History: "+if(historyStore.isEnabled())"ON (encrypted)" else "OFF (not saved)",style=MaterialTheme.typography.bodySmall)
