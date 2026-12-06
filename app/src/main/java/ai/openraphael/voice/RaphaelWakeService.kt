@@ -28,6 +28,7 @@ class RaphaelWakeService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var active = false
+    private var consecutiveErrors = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,13 +64,21 @@ class RaphaelWakeService : Service() {
                     override fun onEvent(eventType: Int, params: Bundle?) = Unit
                     override fun onPartialResults(partialResults: Bundle?) = Unit
                     override fun onResults(results: Bundle?) {
+                        consecutiveErrors = 0
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                         text?.let(::handleTranscript)
                         scheduleRestart(350)
                     }
                     override fun onError(error: Int) {
                         if (active && error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                            scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 700)
+                            consecutiveErrors++
+                            if (consecutiveErrors >= 8) {
+                                updateNotification("Speech service repeatedly failed. Listening stopped; reopen Voice to retry.")
+                                stopListening()
+                            } else {
+                                val backoff = (1000L shl (consecutiveErrors - 1).coerceAtMost(5)).coerceAtMost(30000L)
+                                scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) maxOf(backoff, 3000L) else backoff)
+                            }
                         } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                             updateNotification("Microphone permission was revoked. Listening stopped.")
                             stopListening()
@@ -98,6 +107,7 @@ class RaphaelWakeService : Service() {
 
     private fun handleTranscript(raw: String) {
         val result = WakePhraseMatcher.extractCommand(raw) ?: return
+        getSharedPreferences("raphael_voice_settings_v1", MODE_PRIVATE).edit().putString("pending_wake_command", result).apply()
         updateNotification(if (result.isBlank()) "Wake phrase detected. Open Raphael to continue." else "Wake phrase detected.")
         sendBroadcast(Intent(ACTION_WAKE_PHRASE).setPackage(packageName).putExtra(EXTRA_COMMAND, result))
     }
