@@ -16,7 +16,7 @@ class HttpCloudProviderTest {
     private lateinit var client: OkHttpClient
 
     @Before fun startServer() {
-        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").build()
+        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").addSubjectAlternativeName("127.0.0.1").build()
         val serverCertificates = HandshakeCertificates.Builder()
             .heldCertificate(certificate)
             .build()
@@ -25,11 +25,16 @@ class HttpCloudProviderTest {
             .build()
         client = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
+            .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
             .build()
         server = MockWebServer()
         server.useHttps(serverCertificates.sslSocketFactory(), false)
         server.start()
     }
+
+    private fun endpoint(path: String) = server.url(path).newBuilder().host("127.0.0.1").build().toString()
 
     @After fun stopServer() {
         server.shutdown()
@@ -41,7 +46,7 @@ class HttpCloudProviderTest {
         ))
         val result = HttpCloudProvider(ProviderId.OPENAI, client).complete(
             ChatRequest(listOf(ChatMessage("user", "Keep this context"))),
-            ModelConfig("verified-model", server.url("/v1").toString()),
+            ModelConfig("verified-model", endpoint("/v1")),
             "test-secret"
         )
         assertTrue("Provider returned: $result", result is AiResult.Success)
@@ -60,7 +65,7 @@ class HttpCloudProviderTest {
         ))
         val result = HttpCloudProvider(ProviderId.GEMINI, client).complete(
             ChatRequest(listOf(ChatMessage("user", "Test Gemini"))),
-            ModelConfig("verified-gemini-model", server.url("/v1beta").toString()),
+            ModelConfig("verified-gemini-model", endpoint("/v1beta")),
             "gemini-test-key"
         )
         assertTrue("Provider returned: $result", result is AiResult.Success)
