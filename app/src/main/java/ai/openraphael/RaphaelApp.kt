@@ -29,7 +29,7 @@ private val mainDestinations=listOf(
  Destination("explore","Explore","explore")
 )
 
-@Composable fun RaphaelTheme(content:@Composable()->Unit) {
+@Composable fun RaphaelTheme(content: @Composable () -> Unit) {
  MaterialTheme(colorScheme=darkColorScheme(
   primary=Color(0xFF46DFFF),secondary=Color(0xFF7AAFFF),
   background=Color(0xFF071321),surface=Color(0xFF10243A),
@@ -127,19 +127,19 @@ private val mainDestinations=listOf(
 
 @Composable private fun VoiceScreenWithVisualizer(onSend:(String)->Unit) {
  val transition=androidx.compose.animation.core.rememberInfiniteTransition(label="voice")
- val heights=(0..5).map{index->
-  val h by transition.animateFloat(
-   12f,if(index%2==0)38f else 27f,
-   androidx.compose.animation.core.infiniteRepeatable(
-    androidx.compose.animation.core.tween(450+index*90,delayMillis=index*70),
-    androidx.compose.animation.core.RepeatMode.Reverse
-   ),label="bar"+index
-  )
-  h
- }
+ val pulse by transition.animateFloat(
+  0.45f,1f,
+  androidx.compose.animation.core.infiniteRepeatable(
+   androidx.compose.animation.core.tween(520),
+   androidx.compose.animation.core.RepeatMode.Reverse
+  ),label="voicePulse"
+ )
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-   heights.forEach{height->Surface(Modifier.padding(horizontal=4.dp).width(5.dp).height(height.dp),shape=MaterialTheme.shapes.small,color=Color(0xFF46DFFF)){}}
+   repeat(6){index->
+    val barHeight=(12f+(index%3)*7f)*pulse
+    Surface(Modifier.padding(horizontal=4.dp).width(5.dp).height(barHeight.dp),shape=MaterialTheme.shapes.small,color=Color(0xFF46DFFF)){}
+   }
   }
   VoiceOperatorScreen(onSend)
  }
