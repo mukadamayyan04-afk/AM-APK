@@ -31,8 +31,16 @@ class ProviderOrchestrator(
         val key = keys.get(id.wireName)
             ?: return AiResult.Failure("missing_key", "Save this provider API key first.", false)
         val model = config.models[id] ?: ModelConfig()
+        if (model.modelId.isBlank()) {
+            return AiResult.Failure("missing_model", "Set a verified model ID for this provider.", false)
+        }
         val result = providers.getValue(id).testConnection(model, key)
-        if (result is AiResult.Success) result.usage?.let(usage::record)
+        when (result) {
+            is AiResult.Success -> result.usage?.let(usage::record)
+            is AiResult.Failure -> usage.record(
+                UsageRecord(id, model.modelId, null, null, System.currentTimeMillis(), "failure:" + result.code)
+            )
+        }
         return result
     }
 
@@ -73,6 +81,10 @@ class ProviderOrchestrator(
                         return result
                     }
                     is AiResult.Failure -> {
+                        // Metadata only: never persist prompts, responses, or credentials.
+                        usage.record(
+                            UsageRecord(id, model.modelId, null, null, System.currentTimeMillis(), "failure:" + result.code)
+                        )
                         // Retry only transient errors on the same provider. Then try the next
                         // configured provider even for auth/model errors; keys are never shared.
                         if (emitted) return result
