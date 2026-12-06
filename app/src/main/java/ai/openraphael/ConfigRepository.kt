@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -42,7 +43,7 @@ class ConfigRepository(private val context: Context) {
         }
 
     suspend fun update(transform: (AppConfig) -> AppConfig) {
-        val current = configSafeSnapshot()
+        val current = config.first()
         val next = transform(current).validated()
         context.raphaelDataStore.edit { prefs ->
             prefs[Keys.schema] = next.schemaVersion
@@ -54,7 +55,4 @@ class ConfigRepository(private val context: Context) {
         }
         RaphaelLogger.info("ConfigRepository", "Configuration updated")
     }
-
-    private suspend fun configSafeSnapshot(): AppConfig =
-        kotlinx.coroutines.flow.first(config)
 }
