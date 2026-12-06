@@ -13,9 +13,9 @@
 1. Android presentation: Kotlin + Jetpack Compose + Navigation Compose.
 2. App configuration: versioned `AppConfig` contract, persisted through Preferences DataStore.
 3. Platform services: Android-native adapters, added only behind explicit interfaces and permissions.
-4. Backend integration: provider-neutral HTTPS API client boundary to be added in the provider stage. The Android app must not embed provider secrets in assets or build-time frontend variables.
+4. Backend boundary: provider-neutral `RaphaelBackend` interface and typed `BackendResult`/health DTOs. The actual HTTPS transport and server routes are deliberately deferred to the backend implementation stage; no fake adapter is registered.
 5. Cloud provider routing: Gemini -> OpenAI -> OpenRouter, with user-visible provider state and explicit failure reporting.
-6. Observability: structured component-tagged Android logs; sensitive prompts, credentials and message contents must never be logged.
+6. Observability: component-tagged Android logs; sensitive prompts, credentials and message contents must never be logged.
 
 ## Shared configuration contract
 The Kotlin `AppConfig` is the current Android source of truth. Its schema version is explicit. Persisted fields are non-secret preferences only:
@@ -29,30 +29,27 @@ The Kotlin `AppConfig` is the current Android source of truth. Its schema versio
 Provider credentials are intentionally excluded. A later provider implementation must use Android Keystore-backed encryption and must never write credentials to DataStore, logs, UI state snapshots, or repository files.
 
 ## Navigation
-The foundation currently wires Home, Chat and Settings routes using Navigation Compose. Chat and Settings are honest integration placeholders, not claimed working product features. Additional destinations are added when their underlying feature exists.
+The foundation wires Home, Chat and Settings routes using Navigation Compose. Chat and Settings are navigation destinations only; no chat or settings feature is claimed operational until its backing implementation is added.
 
-## Frontend reuse strategy
-OpenJarvis frontend is React 19 + TypeScript + Vite and contains reusable chat/layout/state components, but its desktop entry points depend on Tauri APIs, localStorage, desktop setup flows and desktop-only update/overlay behavior. Do not transplant the whole desktop app unchanged into Android.
-
-Reuse plan:
-- Preserve platform-neutral React components, styling, message rendering, and state logic as a separately buildable web UI.
-- Put platform operations behind a Raphael platform adapter; Android WebView bridge/native calls must be capability-scoped and typed.
-- Replace Tauri-only key storage, setup, shell, updater, global shortcut, autostart and overlay calls with Android-native adapters only when the relevant feature is implemented.
-- Keep a native Compose shell as the initial Android host. A WebView/React surface is not enabled until bridge security, lifecycle, navigation, offline/error states and APK build tests are in place.
-- Upstream React code has not yet been copied into AM-APK. No frontend reuse is claimed complete in this stage.
+## Frontend reuse
+- Reused the dependency-free, platform-neutral OpenJarvis message text helper as `frontend/shared/message-text.ts`.
+- Kept the reusable helper separate from the native Android module so it can be consumed by a future React/WebView frontend or tested independently.
+- Did not copy the full React app or desktop-only modules. The existing frontend imports Tauri APIs and browser-specific state/network integrations; bringing the entire UI into Android before the native bridge and backend contract are ready would create a misleading, insecure partial port.
+- The frontend adapter requirements and future integration gate are recorded in `frontend/README.md` and `frontend/shared/README.md`.
 
 ## Backend integration strategy
 - Treat OpenJarvis Python/FastAPI modules as reusable source candidates, not as an Android runtime.
-- Keep cloud provider calls behind a provider-neutral backend contract.
+- Android calls a provider-neutral backend contract; provider credentials remain server-side where possible.
+- The concrete backend transport must enforce HTTPS, authentication, bounded timeouts, typed errors, request IDs, cancellation, and fail-closed authorization.
 - Do not run a desktop process manager, Ollama, local inference engine, or desktop audio stack inside the Android app.
 - Select and port compatible cloud/provider, agent and memory modules in later stages, preserving original source files in the upstream reference.
-- Require HTTPS, explicit authentication, timeouts, typed errors, request IDs, and fail-closed authorization for deployed backend routes.
 
 ## Error and logging policy
 - `RaphaelError` defines user-safe configuration, network and unexpected error categories.
+- `BackendResult` carries typed success/failure information and optional request correlation metadata.
 - `RaphaelLogger` is component-tagged Android logging.
 - Never log API keys, tokens, full prompts, private conversation text or personal data.
 - User-facing errors should be actionable without exposing stack traces or secrets.
 
 ## Validation status
-This is a project scaffold, not a production assistant. No provider calls, chat completion, voice service, Android actions, account login, or React frontend have been implemented by this commit. Run Android Gradle validation on a machine with Android SDK 36 and a compatible Gradle installation.
+Android unit tests and debug APK assembly are enforced by `.github/workflows/android.yml`. The CI run that used Compose BOM 2026.11.01 failed because it selected AndroidX artifacts requiring AGP 9.1 / compileSdk 37. Stage 1 pins the dependency family to the AGP 8.13.2 / compileSdk 36 compatibility line; this fix must pass a fresh CI run before the stage is marked complete.
