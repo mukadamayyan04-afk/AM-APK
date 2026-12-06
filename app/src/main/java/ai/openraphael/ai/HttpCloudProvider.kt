@@ -58,7 +58,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
     val chunk=runCatching{JSONObject(line.removePrefix("data:").trim())}.getOrNull();val u=chunk?.optJSONObject("usageMetadata");if(u!=null)streamUsage=UsageRecord(id,m.modelId,u.optLong("promptTokenCount"),u.optLong("candidatesTokenCount"),System.currentTimeMillis(),"success")
     val delta=runCatching{chunk?.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()}.getOrDefault("")
     if(delta.isNotEmpty()){out.append(delta);onDelta(delta)}
-   };return AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
+   };return if(out.isEmpty()) AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(out.toString(),id,m.modelId,streamUsage)}
    val j=JSONObject(src.readUtf8());val text=j.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
    val u=j.optJSONObject("usageMetadata");val usage=UsageRecord(id,m.modelId,u?.optLong("promptTokenCount"),u?.optLong("candidatesTokenCount"),System.currentTimeMillis(),"success")
    return if(text.isBlank())AiResult.Failure("empty_response","Provider returned no text.",true) else AiResult.Success(text,id,m.modelId,usage)
