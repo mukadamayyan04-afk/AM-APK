@@ -30,7 +30,7 @@ class HttpCloudProviderTest {
             ModelConfig("verified-model", server.url("/v1").toString()),
             "test-secret"
         )
-        assertTrue(result is AiResult.Success)
+        assertTrue("Provider returned: $result", result is AiResult.Success)
         assertEquals("Hello from cloud", (result as AiResult.Success).text)
         val request = server.takeRequest()
         assertEquals("/v1/chat/completions", request.path)
@@ -66,7 +66,7 @@ class HttpCloudProviderTest {
             "router-key"
         )
         assertTrue(result is AiResult.Failure)
-        assertEquals("http_429", (result as AiResult.Failure).code)
+        assertEquals("Provider returned: $result", "http_429", (result as AiResult.Failure).code)
         assertTrue(result.retryable)
         assertFalse(result.message.contains("private provider diagnostic"))
     }
