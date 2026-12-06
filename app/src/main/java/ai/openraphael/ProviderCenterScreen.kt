@@ -1,0 +1,131 @@
+package ai.openraphael
+
+import ai.openraphael.ai.*
+import ai.openraphael.security.ProviderKeyStore
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+
+@Composable
+fun ProviderCenterScreen() {
+ val context= LocalContext.current
+ val settingsRepo= remember { ProviderSettingsRepository(context) }
+ val current by settingsRepo.settings.collectAsState(initial=ProviderSettings())
+ val keys= remember { ProviderKeyStore(context) }
+ val usage= remember { UsageLogger(context) }
+ val orchestrator= remember(current) { ProviderOrchestrator({current},keys,usage=usage) }
+ var models by remember(current) { mutableStateOf(ProviderId.entries.associateWith { current.models[it]?.modelId.orEmpty() }) }
+ var endpoints by remember(current) { mutableStateOf(ProviderId.entries.associateWith { current.models[it]?.baseUrl.orEmpty() }) }
+ var selected by remember(current) { mutableStateOf(current.selected) }
+ var priority by remember(current) { mutableStateOf(current.priority) }
+ val secrets= remember { mutableStateMapOf<ProviderId,String>() }
+ var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }
+ val scope= rememberCoroutineScope()
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  Text("CLOUD PROVIDERS",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+  Text("Only Gemini, OpenAI and OpenRouter are supported. Enter the exact model ID shown by your provider.")
+  ProviderId.entries.forEach { id ->
+   Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+     Text(id.wireName.uppercase(),style=MaterialTheme.typography.titleMedium)
+     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+      RadioButton(selected==id,{selected=id})
+      Text("Select primary provider",modifier=Modifier.padding(top=12.dp))
+     }
+     OutlinedTextField(value=models[id].orEmpty(),onValueChange={models=models.toMutableMap().apply{put(id,it)}},
+      label={Text("Exact model ID")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(value=endpoints[id].orEmpty(),onValueChange={endpoints=endpoints.toMutableMap().apply{put(id,it)}},
+      label={Text("Custom HTTPS API base URL (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+     OutlinedTextField(value=secrets[id].orEmpty(),onValueChange={secrets[id]=it},
+      label={Text(if(keys.has(id.wireName)) "Replace API key (saved key exists)" else "API key")},
+      visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
+     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+      Button(onClick={
+       scope.launch {
+        runCatching {
+         val next=ProviderSettings(selected,ProviderId.entries.associateWith{p->ModelConfig(models[p].orEmpty().trim(),endpoints[p].orEmpty().trim())},priority)
+         settingsRepo.save(next)
+         if(!secrets[id].isNullOrBlank()){keys.put(id.wireName,secrets[id]!!.trim());secrets[id]=""}
+         status=id.wireName+" settings saved."
+        }.onFailure{status="Save failed: "+(it.message ?: "invalid settings")}
+       }
+      }) { Text("Save settings/key") }
+      OutlinedButton(onClick={
+       scope.launch { status="Testing "+id.wireName+"…"; val result=orchestrator.test(id); status=when(result){
+        is AiResult.Success -> "Connection successful: "+result.provider.wireName+" / "+result.modelId
+        is AiResult.Failure -> "Connection failed: "+result.message
+       } }
+      }) { Text("Test connection") }
+     }
+     OutlinedButton(onClick={
+      scope.launch {
+       val reordered=listOf(id)+priority.filterNot{it==id}
+       priority=reordered
+       runCatching{settingsRepo.save(ProviderSettings(selected,ProviderId.entries.associateWith{p->ModelConfig(models[p].orEmpty().trim(),endpoints[p].orEmpty().trim())},priority))}
+        .onSuccess{status=id.wireName+" moved to fallback priority #1."}
+        .onFailure{status="Priority update failed: "+(it.message ?: "invalid settings")}
+      }
+     }) { Text("Move to highest priority") }
+     Text(if(keys.has(id.wireName)) "Credential: saved" else "Credential: not configured",style=MaterialTheme.typography.bodySmall)
+    }
+   }
+  }
+  Text(status,style=MaterialTheme.typography.bodyMedium)
+  Text("Fallback order: "+priority.joinToString(" → "){it.wireName})
+  Text("Usage records are metadata-only. Chat content and API keys are not written to usage logs.",style=MaterialTheme.typography.bodySmall)
+ }
+}
+
+@Composable
+fun CloudChatScreen() {
+ val context=LocalContext.current
+ val settingsRepo= remember { ProviderSettingsRepository(context) }
+ val settings by settingsRepo.settings.collectAsState(initial=ProviderSettings())
+ val keys= remember { ProviderKeyStore(context) }
+ val usage= remember { UsageLogger(context) }
+ val orchestrator= remember(settings) { ProviderOrchestrator({settings},keys,usage=usage) }
+ val messages= remember { mutableStateListOf<ChatMessage>() }
+ var draft by remember { mutableStateOf("") }
+ var busy by remember { mutableStateOf(false) }
+ var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
+ val scope= rememberCoroutineScope()
+ Column(Modifier.fillMaxSize().padding(16.dp)) {
+  Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+  Text("Primary: "+settings.selected.wireName+" · Session context is retained while this chat screen remains open.",style=MaterialTheme.typography.bodySmall)
+  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   messages.forEach { m ->
+    Surface(color=if(m.role=="user")MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+     shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth()) {
+     Text((if(m.role=="user")"You: " else "Raphael: ")+m.content,Modifier.padding(12.dp))
+    }
+   }
+  }
+  OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+  Button(enabled=!busy&&draft.isNotBlank(),onClick={
+   val text=draft.trim();draft="";messages.add(ChatMessage("user",text));busy=true;notice="Connecting to configured cloud providers…"
+   scope.launch {
+    val history=messages.toList()
+    messages.add(ChatMessage("assistant",""))
+    val result=orchestrator.stream(ChatRequest(history)) { delta ->
+     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+      val last=messages.lastOrNull()
+      if(last?.role=="assistant")messages[messages.lastIndex]=last.copy(content=last.content+delta)
+     }
+    }
+    when(result) {
+     is AiResult.Success -> {if(messages.lastOrNull()?.content.isNullOrBlank())messages[messages.lastIndex]=ChatMessage("assistant",result.text);notice="Connected via "+result.provider.wireName}
+     is AiResult.Failure -> {messages.removeAt(messages.lastIndex);notice=result.message}
+    }
+    busy=false
+   }
+  },modifier=Modifier.fillMaxWidth()) { Text(if(busy)"Working…" else "Send") }
+  Text(notice,style=MaterialTheme.typography.bodySmall)
+ }
+}

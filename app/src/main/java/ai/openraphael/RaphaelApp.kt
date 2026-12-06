@@ -94,8 +94,8 @@ fun RaphaelApp(configRepository: ConfigRepository) {
             modifier = Modifier.padding(padding)
         ) {
             composable("home") { HomeScreen(config.displayName) }
-            composable("chat") { FoundationScreen("Chat", "Chat interface integration is the next implementation slice.") }
-            composable("settings") { FoundationScreen("Settings", "Persistent app configuration is available in this foundation.") }
+            composable("chat") { CloudChatScreen() }
+            composable("settings") { ProviderCenterScreen() }
         }
     }
 }
