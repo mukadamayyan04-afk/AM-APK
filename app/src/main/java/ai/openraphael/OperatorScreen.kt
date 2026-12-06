@@ -93,7 +93,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     if (dialog.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { dialog = "" },
-            title = { Text(when(dialog) { "project" -> "Create project"; "task" -> "Create task"; else -> "Schedule reminder" }) },
+            title = { Text(when(dialog) { "project" -> "Create project"; "editProject" -> "Edit project"; "task" -> "Create task"; else -> "Schedule reminder" }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
