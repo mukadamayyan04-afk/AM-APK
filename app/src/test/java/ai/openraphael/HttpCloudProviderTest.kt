@@ -40,7 +40,7 @@ class HttpCloudProviderTest {
         ))
         val provider = HttpCloudProvider(ProviderId.GEMINI, OkHttpClient())
         val result = provider.complete(
-            ChatRequest(listOf(ChatMessage("user", "hello"))),
+            ChatRequest(listOf(ChatMessage("user", "hello")), contextInstruction = "QA custom prompt directive"),
             ModelConfig("verified-test-model", server.url("/v1beta").toString().trimEnd('/')),
             "gemini-secret"
         )
@@ -49,6 +49,9 @@ class HttpCloudProviderTest {
         val request = server.takeRequest()
         assertEquals("gemini-secret", request.getHeader("x-goog-api-key"))
         assertTrue(request.path!!.contains("/models/verified-test-model:generateContent"))
+        val payload = org.json.JSONObject(request.body.readUtf8())
+        val systemText = payload.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+        assertTrue(systemText.contains("QA custom prompt directive"))
     }
 
     @Test fun rateLimitIsRetryableAndAuthFailureIsNot() = runBlocking {
