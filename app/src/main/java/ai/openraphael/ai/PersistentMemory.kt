@@ -1,0 +1,172 @@
+package ai.openraphael.ai
+
+import android.content.Context
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+enum class MemoryCategory { PREFERENCE, PROJECT, TASK, NOTE }
+
+data class MemoryEntry(
+    val id: String,
+    val category: MemoryCategory,
+    val title: String,
+    val content: String,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+/** Reject likely secrets and high-risk identifiers before any user-approved memory write. */
+object SensitiveContentGuard {
+    private val patterns = listOf(
+        Regex("(?i)(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|passwd|secret|private[_ -]?key)\\s*[:=]\\s*\\S+"),
+        Regex("(?i)bearer\\s+[a-z0-9._~+/=-]{12,}"),
+        Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        Regex("\\b(?:\\d[ -]*?){13,19}\\b")
+    )
+    fun containsLikelySensitiveData(value: String): Boolean = patterns.any { it.containsMatchIn(value) }
+}
+
+object MemoryCodec {
+    fun encode(entries: List<MemoryEntry>): String {
+        val array = JSONArray()
+        entries.takeLast(500).forEach { e ->
+            array.put(JSONObject().put("id", e.id).put("category", e.category.name)
+                .put("title", e.title).put("content", e.content)
+                .put("createdAt", e.createdAt).put("updatedAt", e.updatedAt))
+        }
+        return array.toString()
+    }
+
+    fun decode(raw: String): List<MemoryEntry> {
+        val array = JSONArray(raw)
+        return (0 until array.length()).mapNotNull { index ->
+            runCatching {
+                val item = array.getJSONObject(index)
+                MemoryEntry(
+                    item.getString("id"),
+                    MemoryCategory.valueOf(item.getString("category")),
+                    item.getString("title"),
+                    item.getString("content"),
+                    item.getLong("createdAt"),
+                    item.getLong("updatedAt")
+                )
+            }.getOrNull()
+        }
+    }
+}
+
+/** AES-GCM encrypted app-private persistence; keys are non-exportable Android Keystore keys. */
+internal class EncryptedLocalVault(context: Context, private val preferenceName: String, private val keyAlias: String) {
+    private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
+        generator.init(android.security.keystore.KeyGenParameterSpec.Builder(
+            keyAlias,
+            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+        ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
+    }
+
+    @Synchronized fun read(): String? {
+        val encoded = prefs.getString("payload", null) ?: return null
+        return runCatching {
+            val parts = encoded.split(":", limit = 2)
+            require(parts.size == 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)))
+            cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)).toString(Charsets.UTF_8)
+        }.getOrNull()
+    }
+
+    @Synchronized fun write(value: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encoded = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+            Base64.encodeToString(cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)
+        check(prefs.edit().putString("payload", encoded).commit())
+    }
+
+    @Synchronized fun clear() { prefs.edit().remove("payload").commit() }
+}
+
+class PersistentMemoryStore(context: Context) {
+    private val vault = EncryptedLocalVault(context, "raphael_memory_v1", "raphael.memory.v1")
+
+    @Synchronized fun all(): List<MemoryEntry> =
+        runCatching { MemoryCodec.decode(vault.read() ?: "[]") }.getOrDefault(emptyList())
+
+    /** Explicit user action only. No background auto-save API exists. */
+    @Synchronized fun save(category: MemoryCategory, title: String, content: String): MemoryEntry {
+        val safeTitle = title.trim()
+        val safeContent = content.trim()
+        require(safeTitle.isNotEmpty() && safeTitle.length <= 100) { "Enter a title (max 100 characters)." }
+        require(safeContent.isNotEmpty() && safeContent.length <= 2000) { "Memory content must be 1–2000 characters." }
+        require(!SensitiveContentGuard.containsLikelySensitiveData(safeTitle + "\n" + safeContent)) {
+            "This looks like a credential or sensitive identifier. Raphael will not store it."
+        }
+        val now = System.currentTimeMillis()
+        val entry = MemoryEntry(java.util.UUID.randomUUID().toString(), category, safeTitle, safeContent, now, now)
+        vault.write(MemoryCodec.encode(all() + entry))
+        return entry
+    }
+
+    @Synchronized fun update(id: String, category: MemoryCategory, title: String, content: String) {
+        val safeTitle = title.trim()
+        val safeContent = content.trim()
+        require(safeTitle.isNotEmpty() && safeTitle.length <= 100 && safeContent.isNotEmpty() && safeContent.length <= 2000)
+        require(!SensitiveContentGuard.containsLikelySensitiveData(safeTitle + "\n" + safeContent)) {
+            "This looks like a credential or sensitive identifier. Raphael will not store it."
+        }
+        val current = all()
+        require(current.any { it.id == id }) { "Memory entry not found." }
+        vault.write(MemoryCodec.encode(current.map { if (it.id == id) it.copy(category = category, title = safeTitle, content = safeContent, updatedAt = System.currentTimeMillis()) else it }))
+    }
+
+    @Synchronized fun delete(id: String) { vault.write(MemoryCodec.encode(all().filterNot { it.id == id })) }
+    @Synchronized fun clear() = vault.clear()
+    fun search(query: String): List<MemoryEntry> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return all()
+        return all().filter { (it.title + " " + it.content + " " + it.category.name).lowercase().contains(q) }
+    }
+}
+
+/** Conversation history is OFF by default and encrypted when the user opts in. */
+class ChatHistoryStore(context: Context) {
+    private val vault = EncryptedLocalVault(context, "raphael_chat_history_v2", "raphael.history.v2")
+    private val prefs = context.getSharedPreferences("raphael_history_consent_v1", Context.MODE_PRIVATE)
+
+    fun isEnabled(): Boolean = prefs.getBoolean("enabled", false)
+    @Synchronized fun setEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("enabled", enabled).commit()
+        if (!enabled) clear()
+    }
+    @Synchronized fun load(): List<ChatMessage> {
+        if (!isEnabled()) return emptyList()
+        return runCatching {
+            val array = JSONArray(vault.read() ?: "[]")
+            (0 until array.length()).mapNotNull { i ->
+                runCatching { val item = array.getJSONObject(i); ChatMessage(item.getString("role"), item.getString("content")) }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+    }
+    @Synchronized fun save(messages: List<ChatMessage>) {
+        if (!isEnabled()) return
+        val safe = messages.takeLast(200).filterNot { SensitiveContentGuard.containsLikelySensitiveData(it.content) }
+        val array = JSONArray()
+        safe.forEach { array.put(JSONObject().put("role", it.role).put("content", it.content)) }
+        vault.write(array.toString())
+    }
+    @Synchronized fun clear() = vault.clear()
+}
