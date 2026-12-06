@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -164,11 +166,42 @@ class FeatureConfigStore(context:Context) {
   ScreenHeading("AUTOMATION CENTER","Scheduled reminders and approved workflows")
   Text("Current automation supports explicit reminders through WorkManager. Delivery may be delayed by Android battery policies; unattended macros are not enabled.",style=MaterialTheme.typography.bodySmall)
   Text("Enabled reminders: "+snapshot.reminders.count{it.enabled},style=MaterialTheme.typography.titleLarge,color=RaphaelCyan)
-  snapshot.reminders.sortedBy{it.triggerAtMillis}.forEach{r->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(r.title,fontWeight=FontWeight.SemiBold);Text(if(r.enabled)"Scheduled" else "Disabled",color=RaphaelCyan);Text(r.details,style=MaterialTheme.typography.bodySmall);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.triggerAtMillis)),style=MaterialTheme.typography.bodySmall)}}}
+  snapshot.reminders.sortedBy{it.triggerAtEpochMs}.forEach{r->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(r.title,fontWeight=FontWeight.SemiBold);Text(if(r.enabled)"Scheduled" else "Disabled",color=RaphaelCyan);Text(r.details,style=MaterialTheme.typography.bodySmall);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.triggerAtEpochMs)),style=MaterialTheme.typography.bodySmall)}}}
   Button(onClick=openTasks,modifier=Modifier.fillMaxWidth()){Text("Manage tasks and reminders")}
  }
 }
 
 @Composable fun ScreenHeading(title:String,subtitle:String){
  Column(verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,color=RaphaelCyan,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+}
+
+@Composable fun ActivityLogsScreen(context: Context) {
+ val store=remember{ai.openraphael.ai.OperatorStore(context)}
+ var snapshot by remember{mutableStateOf(store.snapshot())}
+ Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  ScreenHeading("ACTIVITY LOGS","Local execution reports and operator events")
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedButton(onClick={snapshot=store.snapshot()}){Text("Refresh")}
+   Text("Events: "+snapshot.activity.size+" · Reports: "+snapshot.reports.size,modifier=Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodySmall)
+  }
+  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   item{Text("RECENT ACTIVITY",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge)}
+   items(snapshot.activity.reversed(),key={it.id}){entry->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(entry.action,fontWeight=FontWeight.SemiBold);Text(entry.level.name+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.timestampEpochMs)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(entry.result,style=MaterialTheme.typography.bodySmall)}}}
+   item{Text("EXECUTION REPORTS",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge)}
+   items(snapshot.reports.reversed(),key={it.id}){report->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(report.operation,fontWeight=FontWeight.SemiBold);Text(report.status+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(report.createdAt)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(report.summary,style=MaterialTheme.typography.bodySmall)}}}
+  }
+ }
+}
+
+@Composable fun SettingsHubScreen(openFeatures:()->Unit,openPrompts:()->Unit,openProviders:()->Unit,openPermissions:()->Unit){
+ Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  ScreenHeading("SETTINGS","Personalize and manage Raphael")
+  listOf(
+   Triple("AI Provider Center","API keys, model IDs and provider priority",openProviders),
+   Triple("Feature Configuration","Enable or disable modules and review status",openFeatures),
+   Triple("Custom Prompt Center","Manage your own assistant instructions",openPrompts),
+   Triple("Permissions Center","Review supported Android actions and permissions",openPermissions)
+  ).forEach{item->Card(onClick=item.third,modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(16.dp)){Text(item.first,color=RaphaelCyan,fontWeight=FontWeight.SemiBold);Text(item.second,style=MaterialTheme.typography.bodySmall)}}}
+  Text("Provider credentials use Android Keystore-backed encryption. Saved prompts and feature settings are stored locally on this device.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+ }
 }
