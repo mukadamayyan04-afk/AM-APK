@@ -1,6 +1,7 @@
 package ai.openraphael
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
