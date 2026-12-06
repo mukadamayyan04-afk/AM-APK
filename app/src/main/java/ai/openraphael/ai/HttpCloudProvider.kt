@@ -22,7 +22,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
   try { if(id==ProviderId.GEMINI) gemini(r,m,k,stream,onDelta) else openAi(r,m,k,stream,onDelta) }
   catch(cancelled:CancellationException){throw cancelled}
   catch(_:IOException){AiResult.Failure("network_error","Network request failed. Check connectivity.",true)}
-  catch(_:Exception){AiResult.Failure("provider_error","Provider response could not be processed.",false)}
+  catch(failure:Exception){AiResult.Failure("provider_error","Provider response could not be processed ("+failure.javaClass.simpleName+").",false)}
  }
  private suspend fun openAi(r:ChatRequest,m:ModelConfig,k:String,stream:Boolean,onDelta:suspend(String)->Unit):AiResult {
   val base=m.baseUrl.ifBlank{if(id==ProviderId.OPENAI)"https://api.openai.com/v1" else "https://openrouter.ai/api/v1"}.trimEnd('/')
