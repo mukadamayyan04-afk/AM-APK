@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.launch
 
 @Composable
@@ -103,6 +106,36 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
  val emotionEngine= remember { EmotionalIntelligenceEngine() }
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf(initialDraft) }
+ var pendingExport by remember { mutableStateOf("") }
+ val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  if (uri != null) runCatching {
+   val mime = context.contentResolver.getType(uri).orEmpty()
+   require(mime.startsWith("text/") || mime == "application/json" || mime == "application/xml") { "Only plain-text, source-code, Markdown and JSON files are supported. PDF parsing is not enabled yet." }
+   val output = ByteArrayOutputStream()
+   context.contentResolver.openInputStream(uri)?.use { input ->
+    val buffer = ByteArray(4096)
+    var total = 0
+    while (true) {
+     val count = input.read(buffer)
+     if (count < 0) break
+     total += count
+     require(total <= 80000) { "File is larger than the 80 KB analysis limit." }
+     output.write(buffer, 0, count)
+    }
+   } ?: error("Could not open selected file.")
+   val content = output.toString(Charsets.UTF_8.name())
+   require(!SensitiveContentGuard.containsLikelySensitiveData(content)) { "This file appears to contain credentials or sensitive identifiers; it was not added." }
+   draft = (draft + "\\n\\n[User-selected file content — review before sending]\\n" + content).take(90000)
+   selectedAgent = AgentType.FILE_ANALYSIS
+   notice = "File loaded locally. Its text is sent to your cloud provider only if you press Send."
+  }.onFailure { notice = it.message ?: "Could not read file." }
+ }
+ val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+  if (uri != null) runCatching {
+   context.contentResolver.openOutputStream(uri)?.use { it.write(pendingExport.toByteArray(Charsets.UTF_8)) } ?: error("Could not create document.")
+   notice = "Markdown document exported through Android's file picker."
+  }.onFailure { notice = it.message ?: "Document export failed." }
+ }
  LaunchedEffect(initialDraft) { if (initialDraft.isNotBlank()) { draft = initialDraft; onDraftConsumed() } }
  var busy by remember { mutableStateOf(false) }
  var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
@@ -128,7 +161,15 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {})
     }
    }
   }
-  OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+  OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy, minLines=2)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   OutlinedButton(onClick={filePicker.launch(arrayOf("text/*","application/json","application/xml"))}, enabled=!busy) { Text("Attach text file") }
+   OutlinedButton(onClick={
+    val answer=messages.lastOrNull { it.role=="assistant" }?.content.orEmpty()
+    if(answer.isBlank()) notice="There is no assistant response to export."
+    else { pendingExport=answer; exportPicker.launch("Raphael-response.md") }
+   }, enabled=!busy) { Text("Export answer") }
+  }
   Button(enabled=!busy&&draft.isNotBlank(),onClick={
    val text=draft.trim();draft="";messages.add(ChatMessage("user",text));historyStore.save(messages);busy=true;notice="Connecting to configured cloud providers…"
    scope.launch {
