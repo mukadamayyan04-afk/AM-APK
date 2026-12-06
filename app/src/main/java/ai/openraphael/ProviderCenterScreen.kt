@@ -121,8 +121,8 @@ fun CloudChatScreen() {
      }
     }
     when(result) {
-     is AiResult.Success -> {if(messages.lastOrNull()?.content.isNullOrBlank())messages[messages.lastIndex]=ChatMessage("assistant",result.text);history.save(messages);notice="Connected via "+result.provider.wireName}
-     is AiResult.Failure -> {messages.removeAt(messages.lastIndex);history.save(messages);notice=result.message}
+     is AiResult.Success -> {if(messages.lastOrNull()?.content.isNullOrBlank())messages[messages.lastIndex]=ChatMessage("assistant",result.text);historyStore.save(messages);notice="Connected via "+result.provider.wireName}
+     is AiResult.Failure -> {messages.removeAt(messages.lastIndex);historyStore.save(messages);notice=result.message}
     }
     busy=false
    }
