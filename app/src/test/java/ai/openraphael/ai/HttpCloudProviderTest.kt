@@ -16,7 +16,7 @@ class HttpCloudProviderTest {
     private lateinit var client: OkHttpClient
 
     @Before fun startServer() {
-        val certificate = HeldCertificate.Builder().commonName("localhost").build()
+        val certificate = HeldCertificate.Builder().commonName("localhost").addSubjectAlternativeName("localhost").build()
         val serverCertificates = HandshakeCertificates.Builder()
             .heldCertificate(certificate)
             .build()
