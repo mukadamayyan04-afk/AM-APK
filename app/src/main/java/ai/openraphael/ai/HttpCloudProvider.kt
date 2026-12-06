@@ -1,5 +1,6 @@
 package ai.openraphael.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,6 +20,7 @@ internal class HttpCloudProvider(override val id:ProviderId,private val http:OkH
   if(k.isBlank()) return@withContext AiResult.Failure("missing_key","API key is not configured.",false)
   if(m.modelId.isBlank()) return@withContext AiResult.Failure("missing_model","Set a verified model ID for this provider.",false)
   try { if(id==ProviderId.GEMINI) gemini(r,m,k,stream,onDelta) else openAi(r,m,k,stream,onDelta) }
+  catch(cancelled:CancellationException){throw cancelled}
   catch(_:IOException){AiResult.Failure("network_error","Network request failed. Check connectivity.",true)}
   catch(_:Exception){AiResult.Failure("provider_error","Provider response could not be processed.",false)}
  }
