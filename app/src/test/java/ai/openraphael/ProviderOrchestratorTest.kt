@@ -58,6 +58,31 @@ class ProviderOrchestratorTest {
         assertEquals(1, openai.calls)
     }
 
+    @Test fun nonRetryableFailureIsRecordedWithoutSensitiveContent() = runBlocking {
+        val recorder = Recorder()
+        val gemini = FakeProvider(ProviderId.GEMINI, AiResult.Failure("http_401", "Rejected", false))
+        val router = ProviderOrchestrator(
+            { settings() }, Keys(mapOf("gemini" to "never-log-this-key")),
+            mapOf(ProviderId.GEMINI to gemini), recorder
+        )
+        router.complete(ChatRequest(listOf(ChatMessage("user", "private prompt"))))
+        assertEquals(1, recorder.records.size)
+        assertEquals("failure:http_401", recorder.records.single().outcome)
+        assertNull(recorder.records.single().inputTokens)
+    }
+
+    @Test fun connectionTestRejectsMissingModelBeforeNetwork() = runBlocking {
+        val gemini = FakeProvider(ProviderId.GEMINI, AiResult.Success("OK", ProviderId.GEMINI, "test-model", null))
+        val noModel = ProviderSettings()
+        val router = ProviderOrchestrator(
+            { noModel }, Keys(mapOf("gemini" to "key")), mapOf(ProviderId.GEMINI to gemini), Recorder()
+        )
+        val result = router.test(ProviderId.GEMINI)
+        assertTrue(result is AiResult.Failure)
+        assertEquals("missing_model", (result as AiResult.Failure).code)
+        assertEquals(0, gemini.calls)
+    }
+
     @Test fun noUnconfiguredProviderIsCalled() = runBlocking {
         val gemini = FakeProvider(ProviderId.GEMINI, AiResult.Success("unexpected", ProviderId.GEMINI, "test-model", null))
         val router = ProviderOrchestrator({ settings() }, Keys(emptyMap()), mapOf(ProviderId.GEMINI to gemini), Recorder())
