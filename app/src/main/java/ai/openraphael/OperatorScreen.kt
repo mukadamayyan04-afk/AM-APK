@@ -90,8 +90,6 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                 Text("Upcoming reminders · ${snapshot.reminders.count { it.enabled }}", style = MaterialTheme.typography.titleMedium)
                 if (snapshot.tasks.size > taskPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
                 if (snapshot.reminders.count { it.enabled } > reminderPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
-                if (snapshot.tasks.size > taskPage * 26) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
-                if (snapshot.reminders.count { it.enabled } > reminderPage * 26) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
             }
             items(snapshot.reminders.filter { it.enabled }.sortedWith(compareByDescending<OperatorReminder> { it.createdAt }.thenBy { it.id }).take(reminderPage * LocalPagination.DEFAULT_PAGE_SIZE), key = { it.id }) { reminder ->
                 Card(Modifier.fillMaxWidth()) {
