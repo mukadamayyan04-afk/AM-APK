@@ -96,6 +96,7 @@ fun ProviderCenterScreen() {
 @Composable
 fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "") {
  val context=LocalContext.current
+ val featureStore=remember{FeatureConfigStore(context)}
  val settingsRepo= remember { ProviderSettingsRepository(context) }
  val settings by settingsRepo.settings.collectAsState(initial=ProviderSettings())
  val keys= remember { ProviderKeyStore(context) }
@@ -146,10 +147,12 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
   Text("RAPHAEL CHAT",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
   Text("Primary: "+settings.selected.wireName+" · History: "+if(historyStore.isEnabled())"ON (encrypted)" else "OFF (not saved)",style=MaterialTheme.typography.bodySmall)
   Text("Emotion cues are tentative text estimates. You can correct Raphael at any time.",style=MaterialTheme.typography.bodySmall)
-  Box {
-   OutlinedButton(onClick={agentMenu=true}) { Text("Agent: "+selectedAgent.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() }) }
-   DropdownMenu(expanded=agentMenu,onDismissRequest={agentMenu=false}) {
-    AgentType.entries.forEach { item -> DropdownMenuItem(text={Text(item.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() })},onClick={selectedAgent=item;agentMenu=false}) }
+  if(featureStore.enabled("agents")) {
+   Box {
+    OutlinedButton(onClick={agentMenu=true}) { Text("Agent: "+selectedAgent.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() }) }
+    DropdownMenu(expanded=agentMenu,onDismissRequest={agentMenu=false}) {
+     AgentType.entries.forEach { item -> DropdownMenuItem(text={Text(item.name.replace("_"," ").lowercase().replaceFirstChar { it.uppercase() })},onClick={selectedAgent=item;agentMenu=false}) }
+    }
    }
   }
   Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -162,7 +165,7 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
   }
   OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Message Raphael")},modifier=Modifier.fillMaxWidth(),enabled=!busy, minLines=2)
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-   OutlinedButton(onClick={filePicker.launch(arrayOf("text/*","application/json","application/xml"))}, enabled=!busy) { Text("Attach text file") }
+   if(featureStore.enabled("file_analysis")) OutlinedButton(onClick={filePicker.launch(arrayOf("text/*","application/json","application/xml"))}, enabled=!busy) { Text("Attach text file") }
    OutlinedButton(onClick={
     val answer=messages.lastOrNull { it.role=="assistant" }?.content.orEmpty()
     if(answer.isBlank()) notice="There is no assistant response to export."
