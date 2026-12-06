@@ -94,7 +94,7 @@ fun ProviderCenterScreen() {
 }
 
 @Composable
-fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "") {
+fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {}, activeCustomPrompt: String = "", initialAgent: AgentType = AgentType.GENERAL) {
  val context=LocalContext.current
  val featureStore=remember{FeatureConfigStore(context)}
  val settingsRepo= remember { ProviderSettingsRepository(context) }
@@ -108,7 +108,7 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
  val messages= remember { mutableStateListOf<ChatMessage>().apply { addAll(historyStore.load()) } }
  var draft by remember { mutableStateOf(initialDraft) }
  var busy by remember { mutableStateOf(false) }
- var selectedAgent by remember { mutableStateOf(AgentType.GENERAL) }
+ var selectedAgent by remember(initialAgent) { mutableStateOf(initialAgent) }
  var agentMenu by remember { mutableStateOf(false) }
  var emotionalContext by remember { mutableStateOf(EmotionalContext()) }
  var notice by remember { mutableStateOf("Configure a provider and exact model ID in Settings first.") }
