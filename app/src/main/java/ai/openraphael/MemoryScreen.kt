@@ -1,0 +1,84 @@
+package ai.openraphael
+
+import ai.openraphael.ai.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun MemoryScreen() {
+    val context = LocalContext.current
+    val memory = remember { PersistentMemoryStore(context) }
+    val history = remember { ChatHistoryStore(context) }
+    var entries by remember { mutableStateOf(memory.all()) }
+    var query by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(MemoryCategory.PREFERENCE) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var historyEnabled by remember { mutableStateOf(history.isEnabled()) }
+    var notice by remember { mutableStateOf("Memory is private to this device. Save items manually.") }
+
+    fun refresh() { entries = memory.search(query) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("RAPHAEL MEMORY", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Nothing is added to long-term memory automatically. Save only information you choose.")
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Conversation history")
+                Text("Encrypted on this device; OFF by default.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = historyEnabled, onCheckedChange = {
+                historyEnabled = it
+                history.setEnabled(it)
+                notice = if (it) "Conversation history enabled. New messages may be saved locally." else "History disabled and saved conversation history cleared."
+            })
+        }
+        OutlinedButton(onClick = { history.clear(); notice = "Conversation history cleared." }, modifier = Modifier.fillMaxWidth()) {
+            Text("Clear conversation history")
+        }
+        Divider()
+        Text(if (editingId == null) "Save a memory" else "Edit memory", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("Content") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MemoryCategory.values().forEach { item ->
+                FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item.name.lowercase()) })
+            }
+        }
+        Button(onClick = {
+            runCatching {
+                if (editingId == null) memory.save(category, title, content)
+                else memory.update(editingId!!, category, title, content)
+                title = ""; content = ""; editingId = null; refresh()
+                notice = "Memory saved on this device."
+            }.onFailure { notice = it.message ?: "Could not save memory." }
+        }, enabled = title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(if (editingId == null) "Save memory" else "Update memory")
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it; refresh() }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
+        Text("Saved items: ${entries.size}", style = MaterialTheme.typography.titleSmall)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(entries, key = { it.id }) { entry ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                        Text(entry.category.name.lowercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(entry.content)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { editingId = entry.id; title = entry.title; content = entry.content; category = entry.category }) { Text("Edit") }
+                            TextButton(onClick = { memory.delete(entry.id); refresh(); notice = "Memory deleted." }) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { memory.clear(); refresh(); notice = "All saved memories deleted." }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
+        Text(notice, style = MaterialTheme.typography.bodySmall)
+    }
+}
