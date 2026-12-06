@@ -30,10 +30,12 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
         Text("PERSONAL OPERATOR", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onOpenAndroidActions) { Text("Android actions") }
-            Button(onClick = { title = ""; details = ""; dialog = "project" }) { Text("New project") }
-            Button(onClick = { title = ""; details = ""; selectedProjectId = null; dialog = "task" }) { Text("New task") }
-            OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }) { Text("Reminder") }
+            Button(onClick = { title = ""; details = ""; dialog = "project" }, modifier = Modifier.weight(1f)) { Text("New project") }
+            Button(onClick = { title = ""; details = ""; selectedProjectId = null; dialog = "task" }, modifier = Modifier.weight(1f)) { Text("New task") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }, modifier = Modifier.weight(1f)) { Text("Reminder") }
+            OutlinedButton(onClick = onOpenAndroidActions, modifier = Modifier.weight(1f)) { Text("Android actions") }
         }
         Text("Projects · ${snapshot.projects.size}", style = MaterialTheme.typography.titleMedium)
         snapshot.projects.forEach { project ->
