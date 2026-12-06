@@ -46,6 +46,7 @@ private val mainDestinations=listOf(
  val nav=rememberNavController()
  var pendingVoiceText by remember{mutableStateOf("")}
  var pendingAgent by remember{mutableStateOf(AgentType.GENERAL)}
+ var featureRevision by remember{mutableIntStateOf(0)}
  val entry by nav.currentBackStackEntryAsState()
  val route=entry?.destination?.route
  Scaffold(
@@ -70,12 +71,13 @@ private val mainDestinations=listOf(
   }
  ){padding->
   NavHost(navController=nav,startDestination="home",modifier=Modifier.padding(padding)){
-   composable("home"){HomeDashboard(config.displayName,context){nav.navigate(it)}}
+   composable("home"){HomeDashboard(config.displayName,context,featureRevision){nav.navigate(it)}}
    composable("chat"){
     val promptStore=remember{CustomPromptStore(context)}
     CloudChatScreen(
      initialDraft=pendingVoiceText,
      initialAgent=pendingAgent,
+     featureRevision=featureRevision,
      onDraftConsumed={pendingVoiceText=""},
      activeCustomPrompt=promptStore.activePrompt()?.body.orEmpty()
     )
@@ -94,9 +96,9 @@ private val mainDestinations=listOf(
     openProviders={nav.navigate("providers")},
     openPermissions={nav.navigate("permissions")}
    )}
-   composable("features"){FeatureConfigurationScreen(context)}
+   composable("features"){FeatureConfigurationScreen(context){featureRevision++}}
    composable("prompts"){CustomPromptCenterScreen(context)}
-   composable("explore"){ExploreScreen(context){nav.navigate(it)}}
+   composable("explore"){ExploreScreen(context,featureRevision){nav.navigate(it)}}
   }
  }
 }
