@@ -108,7 +108,8 @@ fun RaphaelApp(configRepository: ConfigRepository) {
         ) {
             composable("home") { HomeScreen(config.displayName) }
             composable("chat") { CloudChatScreen(initialDraft = pendingVoiceText, onDraftConsumed = { pendingVoiceText = "" }) }
-            composable("operator") { OperatorScreen() }
+            composable("operator") { OperatorScreen(onOpenAndroidActions = { navController.navigate("android-actions") }) }
+            composable("android-actions") { AndroidActionsScreen() }
             composable("voice") {
                 VoiceOperatorScreen { text ->
                     pendingVoiceText = text
