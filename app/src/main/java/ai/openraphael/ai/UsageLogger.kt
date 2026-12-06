@@ -20,6 +20,7 @@ class UsageLogger(context: Context) : UsageRecorder {
                 .put("out", record.outputTokens ?: JSONObject.NULL)
                 .put("at", record.timestampEpochMs)
                 .put("outcome", record.outcome)
+                .put("id", record.id)
         )
         val bounded = JSONArray()
         for (index in (records.length() - 200).coerceAtLeast(0) until records.length()) {
@@ -40,7 +41,8 @@ class UsageLogger(context: Context) : UsageRecorder {
                     item.optLong("in").takeUnless { item.isNull("in") },
                     item.optLong("out").takeUnless { item.isNull("out") },
                     item.getLong("at"),
-                    item.getString("outcome")
+                    item.getString("outcome"),
+                    item.optString("id").takeIf { it.isNotBlank() } ?: ("legacy-" + index)
                 )
             }.getOrNull()
         }

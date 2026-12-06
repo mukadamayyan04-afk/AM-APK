@@ -31,6 +31,8 @@ fun ProviderCenterScreen() {
  val secrets= remember { mutableStateMapOf<ProviderId,String>() }
  var status by remember { mutableStateOf("Credentials are stored encrypted on this device.") }
  var usageItems by remember { mutableStateOf(usage.snapshot()) }
+ var usagePage by remember { mutableIntStateOf(1) }
+ val orderedUsage = remember(usageItems) { usageItems.sortedWith(compareByDescending<UsageRecord> { it.timestampEpochMs }.thenBy { it.provider.wireName }.thenBy { it.modelId }.thenBy { it.outcome }.thenBy { it.id }) }
  val scope= rememberCoroutineScope()
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Text("CLOUD PROVIDERS",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
@@ -85,10 +87,11 @@ fun ProviderCenterScreen() {
   Text(status,style=MaterialTheme.typography.bodyMedium)
   Text("Fallback order: "+priority.joinToString(" → "){it.wireName})
   Text("Usage records (latest 10)",style=MaterialTheme.typography.titleMedium)
-  OutlinedButton(onClick={usageItems=usage.snapshot()}) { Text("Refresh usage logs") }
-  usageItems.takeLast(10).reversed().forEach { item ->
+  OutlinedButton(onClick={usageItems=usage.snapshot();usagePage=1}) { Text("Refresh usage logs") }
+  LocalPagination.page(orderedUsage,usagePage).forEach { item ->
    Text(item.provider.wireName+" · "+item.modelId+" · in "+(item.inputTokens?.toString() ?: "n/a")+" · out "+(item.outputTokens?.toString() ?: "n/a")+" · "+item.outcome,style=MaterialTheme.typography.bodySmall)
   }
+  if(LocalPagination.hasMore(orderedUsage,usagePage)) TextButton(onClick={usagePage++}) { Text("Load more usage records") }
   Text("Usage records are metadata-only. Chat content and API keys are not written to usage logs.",style=MaterialTheme.typography.bodySmall)
  }
 }
@@ -171,6 +174,13 @@ fun CloudChatScreen(initialDraft: String = "", onDraftConsumed: () -> Unit = {},
     if(answer.isBlank()) notice="There is no assistant response to export."
     else { pendingExport=answer; exportPicker.launch("Raphael-response.md") }
    }, enabled=!busy) { Text("Export answer") }
+   OutlinedButton(onClick={
+    runCatching {
+     val id=BackgroundAiQueue.enqueue(context,draft,selectedAgent)
+     draft=""
+     notice="Background AI task queued: "+id.take(8)+". Check Automation Center for status."
+    }.onFailure { notice=it.message ?: "Could not queue background task." }
+   }, enabled=!busy && draft.isNotBlank()) { Text("Queue background task") }
   }
   Button(enabled=!busy&&draft.isNotBlank(),onClick={
    val text=draft.trim();draft="";messages.add(ChatMessage("user",text));historyStore.save(messages);busy=true;notice="Connecting to configured cloud providers…"

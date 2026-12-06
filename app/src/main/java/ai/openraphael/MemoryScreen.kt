@@ -23,6 +23,10 @@ fun MemoryScreen() {
     var editingId by remember { mutableStateOf<String?>(null) }
     var historyEnabled by remember { mutableStateOf(history.isEnabled()) }
     var notice by remember { mutableStateOf("Memory is private to this device. Save items manually.") }
+    val scope = rememberCoroutineScope()
+    var page by remember { mutableIntStateOf(1) }
+    val orderedEntries = remember(entries) { entries.sortedWith(compareByDescending<MemoryEntry> { it.updatedAt }.thenBy { it.id }) }
+    val visibleEntries = LocalPagination.page(orderedEntries, page)
 
     fun refresh() { entries = memory.search(query) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -53,18 +57,31 @@ fun MemoryScreen() {
         }
         Button(onClick = {
             runCatching {
-                if (editingId == null) memory.save(category, title, content)
-                else memory.update(editingId!!, category, title, content)
-                title = ""; content = ""; editingId = null; refresh()
-                notice = "Memory saved on this device."
+                val now = System.currentTimeMillis()
+                val existing = editingId?.let { id -> entries.firstOrNull { it.id == id } }
+                val entry = if (existing == null) {
+                    MemoryEntry(java.util.UUID.randomUUID().toString(), category, title.trim(), content.trim(), now, now)
+                } else existing.copy(category = category, title = title.trim(), content = content.trim(), updatedAt = now)
+                require(entry.title.isNotBlank() && entry.title.length <= 100 && entry.content.isNotBlank() && entry.content.length <= 2000)
+                require(!SensitiveContentGuard.containsLikelySensitiveData(entry.title + " " + entry.content)) {
+                    "This looks like a credential or sensitive identifier. Raphael will not store it."
+                }
+                val previous = entries
+                val next = (previous.filterNot { it.id == entry.id } + entry)
+                    .filter { query.isBlank() || (it.title + " " + it.content + " " + it.category.name).contains(query, ignoreCase = true) }
+                scope.runOptimisticMutation(previous, next, { entries = it }, {
+                    memory.upsert(entry)
+                }, {
+                    title = ""; content = ""; editingId = null; notice = "Memory saved on this device."
+                }, { notice = "Save failed; previous memory state restored. " + (it.message ?: "") })
             }.onFailure { notice = it.message ?: "Could not save memory." }
         }, enabled = title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(if (editingId == null) "Save memory" else "Update memory")
         }
-        OutlinedTextField(value = query, onValueChange = { query = it; refresh() }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = query, onValueChange = { query = it; page = 1; refresh() }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
         Text("Saved items: ${entries.size}", style = MaterialTheme.typography.titleSmall)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(entries, key = { it.id }) { entry ->
+            items(visibleEntries, key = { it.id }) { entry ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(entry.title, style = MaterialTheme.typography.titleMedium)
@@ -78,6 +95,7 @@ fun MemoryScreen() {
                 }
             }
         }
+        if (LocalPagination.hasMore(orderedEntries, page)) TextButton(onClick = { page++ }) { Text("Load more memories") }
         TextButton(onClick = { memory.clear(); refresh(); notice = "All saved memories deleted." }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
         Text(notice, style = MaterialTheme.typography.bodySmall)
     }

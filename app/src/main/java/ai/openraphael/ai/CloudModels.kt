@@ -40,7 +40,7 @@ data class ChatMessage(val role:String,val content:String) { init { require(role
 data class ChatRequest(val messages:List<ChatMessage>,val agent:AgentType=AgentType.GENERAL,val temperature:Double=0.4,val maxOutputTokens:Int=2048,val contextInstruction:String="") {
  init { require(messages.isNotEmpty() && messages.size<=200); require(temperature in 0.0..2.0); require(maxOutputTokens in 1..8192); require(contextInstruction.length<=12000) }
 }
-data class UsageRecord(val provider:ProviderId,val modelId:String,val inputTokens:Long?,val outputTokens:Long?,val timestampEpochMs:Long,val outcome:String)
+data class UsageRecord(val provider:ProviderId,val modelId:String,val inputTokens:Long?,val outputTokens:Long?,val timestampEpochMs:Long,val outcome:String,val id:String=java.util.UUID.randomUUID().toString())
 sealed interface AiResult {
  data class Success(val text:String,val provider:ProviderId,val modelId:String,val usage:UsageRecord?):AiResult
  data class Failure(val code:String,val message:String,val retryable:Boolean):AiResult

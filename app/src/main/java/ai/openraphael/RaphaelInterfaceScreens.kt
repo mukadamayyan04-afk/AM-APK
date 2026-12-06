@@ -288,9 +288,9 @@ class FeatureConfigStore(context:Context) {
 
 @Composable fun CustomPromptCenterScreen(context:Context) {
  val store=remember{CustomPromptStore(context)}
- var list by remember{mutableStateOf(store.all())};var active by remember{mutableStateOf(store.activeId())}
+ var list by remember{mutableStateOf(store.all())};var active by remember{mutableStateOf(store.activeId())};var promptPage by remember{mutableIntStateOf(1)}
  var name by remember{mutableStateOf("")};var body by remember{mutableStateOf("")};var editing by remember{mutableStateOf<String?>(null)}
- var pendingReplace by remember{mutableStateOf<SavedPrompt?>(null)};var notice by remember{mutableStateOf("Saved prompts stay on this device. Only the active prompt is appended to chat instructions.")}
+ var pendingReplace by remember{mutableStateOf<SavedPrompt?>(null)};var notice by remember{mutableStateOf("Saved prompts stay on this device. Only the active prompt is appended to chat instructions.")};val scope=rememberCoroutineScope()
  fun refresh(){list=store.all();active=store.activeId()}
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   ScreenHeading("CUSTOM PROMPT CENTER","Save, edit, activate and deactivate custom instructions")
@@ -300,7 +300,11 @@ class FeatureConfigStore(context:Context) {
    Button(enabled=name.isNotBlank()&&body.isNotBlank(),onClick={
     val old=list.firstOrNull{it.name.equals(name.trim(),true)&&it.id!=editing}
     val candidate=SavedPrompt(editing?:java.util.UUID.randomUUID().toString(),name.trim(),body.trim())
-    if(old!=null)pendingReplace=old else{store.save(candidate);editing=candidate.id;refresh();notice="Prompt saved."}
+    if(old!=null)pendingReplace=old else{
+     val previous=list
+     val next=(list.filterNot{it.id==candidate.id}+candidate)
+     scope.runOptimisticMutation(previous,next,{list=it},{store.save(candidate)},{editing=candidate.id;notice="Prompt saved."},{notice="Save failed; previous prompts restored. "+(it.message ?: "")})
+    }
    }){Text("Save prompt")}
    OutlinedButton(onClick={name="";body="";editing=null}){Text("New")}
   }
@@ -310,14 +314,15 @@ class FeatureConfigStore(context:Context) {
   }
   Text("Saved prompts ("+list.size+")",style=MaterialTheme.typography.titleMedium)
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   items(list,key={it.id}){p->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){
+   items(LocalPagination.page(list.sortedWith(compareBy<SavedPrompt> { it.name.lowercase() }.thenBy { it.id }),promptPage),key={it.id}){p->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){
     Column(Modifier.padding(12.dp)){
-     Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.SemiBold);if(active==p.id)Text("ACTIVE",color=RaphaelCyan,style=MaterialTheme.typography.labelSmall)};TextButton(onClick={store.activate(p.id);refresh();notice="Activated: "+p.name}){Text("Activate")}}
+     Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.SemiBold);if(active==p.id)Text("ACTIVE",color=RaphaelCyan,style=MaterialTheme.typography.labelSmall)};TextButton(onClick={val old=active;scope.runOptimisticMutation(old,p.id,{active=it},{store.activate(p.id)},{notice="Activated: "+p.name},{active=old;notice="Activation failed; previous prompt restored."})}){Text("Activate")}}
      Text(p.body.take(160),style=MaterialTheme.typography.bodySmall)
      Row{TextButton(onClick={editing=p.id;name=p.name;body=p.body}){Text("Edit")};TextButton(onClick={store.delete(p.id);refresh();notice="Prompt deleted."}){Text("Delete")}}
     }
    }}
   }
+  if(LocalPagination.hasMore(list,promptPage)) TextButton(onClick={promptPage++}){Text("Load more prompts")}
   Text(notice,style=MaterialTheme.typography.bodySmall)
  }
  if (pendingReplace != null) {
@@ -341,12 +346,16 @@ class FeatureConfigStore(context:Context) {
 }
 
 @Composable fun AutomationCenterScreen(context:Context,openTasks:()->Unit) {
- val store=remember{ai.openraphael.ai.OperatorStore(context)};var snapshot by remember{mutableStateOf(store.snapshot())}
+ val store=remember{ai.openraphael.ai.OperatorStore(context)};var snapshot by remember{mutableStateOf(store.snapshot())};var reminderPage by remember{mutableIntStateOf(1)};val backgroundStore=remember{ai.openraphael.ai.BackgroundAiTaskStore(context)};var backgroundTasks by remember{mutableStateOf(backgroundStore.all())}
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   ScreenHeading("AUTOMATION CENTER","Scheduled reminders and approved workflows")
   Text("Current automation supports explicit reminders through WorkManager. Delivery may be delayed by Android battery policies; unattended macros are not enabled.",style=MaterialTheme.typography.bodySmall)
   Text("Enabled reminders: "+snapshot.reminders.count{it.enabled},style=MaterialTheme.typography.titleLarge,color=RaphaelCyan)
-  snapshot.reminders.sortedBy{it.triggerAtEpochMs}.forEach{r->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(r.title,fontWeight=FontWeight.SemiBold);Text(if(r.enabled)"Scheduled" else "Disabled",color=RaphaelCyan);Text(r.details,style=MaterialTheme.typography.bodySmall);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.triggerAtEpochMs)),style=MaterialTheme.typography.bodySmall)}}}
+  LocalPagination.page(snapshot.reminders.sortedWith(compareBy<ai.openraphael.ai.OperatorReminder>{it.triggerAtEpochMs}.thenBy{it.id}),reminderPage).forEach{r->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(r.title,fontWeight=FontWeight.SemiBold);Text(if(r.enabled)"Scheduled" else "Disabled",color=RaphaelCyan);Text(r.details,style=MaterialTheme.typography.bodySmall);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.triggerAtEpochMs)),style=MaterialTheme.typography.bodySmall)}}}
+  if(LocalPagination.hasMore(snapshot.reminders,reminderPage)) TextButton(onClick={reminderPage++}){Text("Load more reminders")}
+  Text("Background AI tasks",style=MaterialTheme.typography.titleMedium)
+  OutlinedButton(onClick={backgroundTasks=backgroundStore.all()}){Text("Refresh background jobs")}
+  backgroundTasks.sortedWith(compareByDescending<ai.openraphael.ai.BackgroundAiTask>{it.createdAt}.thenBy{it.id}).take(26).forEach{task->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(task.agent.name+" · "+task.status.name,fontWeight=FontWeight.SemiBold);Text(task.prompt.take(120),style=MaterialTheme.typography.bodySmall);if(task.result.isNotBlank())Text(task.result.take(500),style=MaterialTheme.typography.bodySmall);if(task.error.isNotBlank())Text("Error: "+task.error,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error);if(task.status==ai.openraphael.ai.BackgroundAiStatus.FAILED) TextButton(onClick={ai.openraphael.ai.BackgroundAiQueue.enqueue(context,task.prompt,task.agent);backgroundTasks=backgroundStore.all()}){Text("Retry task")}}}}
   Button(onClick=openTasks,modifier=Modifier.fillMaxWidth()){Text("Manage tasks and reminders")}
  }
 }
@@ -357,7 +366,7 @@ class FeatureConfigStore(context:Context) {
 
 @Composable fun ActivityLogsScreen(context: Context) {
  val store=remember{ai.openraphael.ai.OperatorStore(context)}
- var snapshot by remember{mutableStateOf(store.snapshot())}
+ var snapshot by remember{mutableStateOf(store.snapshot())};var eventPage by remember{mutableIntStateOf(1)};var reportPage by remember{mutableIntStateOf(1)}
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
   ScreenHeading("ACTIVITY LOGS","Local execution reports and operator events")
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -366,9 +375,10 @@ class FeatureConfigStore(context:Context) {
   }
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
    item{Text("RECENT ACTIVITY",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge)}
-   items(snapshot.activity.reversed(),key={it.id}){entry->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(entry.action,fontWeight=FontWeight.SemiBold);Text(entry.level.name+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.timestampEpochMs)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(entry.result,style=MaterialTheme.typography.bodySmall)}}}
-   item{Text("EXECUTION REPORTS",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge)}
-   items(snapshot.reports.reversed(),key={it.id}){report->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(report.operation,fontWeight=FontWeight.SemiBold);Text(report.status+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(report.createdAt)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(report.summary,style=MaterialTheme.typography.bodySmall)}}}
+   items(LocalPagination.page(snapshot.activity.sortedWith(compareByDescending<ai.openraphael.ai.OperatorActivity>{it.timestampEpochMs}.thenBy{it.id}),eventPage),key={it.id}){entry->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(entry.action,fontWeight=FontWeight.SemiBold);Text(entry.level.name+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.timestampEpochMs)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(entry.result,style=MaterialTheme.typography.bodySmall)}}}
+   item{if(LocalPagination.hasMore(snapshot.activity,eventPage)) TextButton(onClick={eventPage++}){Text("Load more activity")};Text("EXECUTION REPORTS",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge)}
+   items(LocalPagination.page(snapshot.reports.sortedWith(compareByDescending<ai.openraphael.ai.ExecutionReport>{it.createdAt}.thenBy{it.id}),reportPage),key={it.id}){report->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(report.operation,fontWeight=FontWeight.SemiBold);Text(report.status+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(report.createdAt)),style=MaterialTheme.typography.labelSmall,color=RaphaelCyan);Text(report.summary,style=MaterialTheme.typography.bodySmall)}}}
+   item{if(LocalPagination.hasMore(snapshot.reports,reportPage)) TextButton(onClick={reportPage++}){Text("Load more reports")}}
   }
  }
 }

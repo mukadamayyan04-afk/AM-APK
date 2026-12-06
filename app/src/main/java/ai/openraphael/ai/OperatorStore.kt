@@ -37,6 +37,30 @@ class OperatorStore(context: Context) {
         log("Task status changed", status.name)
     }
 
+    @Synchronized fun upsertProject(project: OperatorProject) {
+        require(project.id.isNotBlank() && project.name.isNotBlank())
+        val current = snapshot()
+        write(current.copy(projects = (current.projects.filterNot { it.id == project.id } + project).takeLast(200)))
+        log("Project saved", project.name)
+    }
+
+    @Synchronized fun upsertTask(task: OperatorTask) {
+        require(task.id.isNotBlank() && task.title.isNotBlank())
+        val current = snapshot()
+        require(task.projectId == null || current.projects.any { it.id == task.projectId }) {
+            "Choose an existing project."
+        }
+        write(current.copy(tasks = (current.tasks.filterNot { it.id == task.id } + task).takeLast(500)))
+        log("Task saved", task.title)
+    }
+
+    @Synchronized fun upsertReminder(reminder: OperatorReminder) {
+        require(reminder.id.isNotBlank() && reminder.title.isNotBlank())
+        val current = snapshot()
+        write(current.copy(reminders = (current.reminders.filterNot { it.id == reminder.id } + reminder).takeLast(300)))
+        log("Reminder saved", reminder.title)
+    }
+
     @Synchronized fun deleteTask(id: String) {
         write(OperatorCore.deleteTask(snapshot(), id))
         log("Task deleted", "Task record removed")

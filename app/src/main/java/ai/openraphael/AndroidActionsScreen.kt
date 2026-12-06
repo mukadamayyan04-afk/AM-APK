@@ -28,6 +28,8 @@ fun AndroidActionsScreen() {
     var selected by remember { mutableStateOf<LaunchableApp?>(null) }
     var status by remember { mutableStateOf("App launching is limited to activities exposed by Android's launcher query.") }
     var researchQuery by remember { mutableStateOf("") }
+    var appPage by remember { mutableIntStateOf(1) }
+    val orderedApps = remember(apps) { apps.sortedWith(compareBy<LaunchableApp> { it.label.lowercase() }.thenBy { it.packageName }) }
 
     fun refreshApps() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -59,10 +61,11 @@ fun AndroidActionsScreen() {
         OutlinedButton(onClick = { refreshApps(); status = "Visible launcher apps refreshed." }) { Text("Refresh supported apps") }
         Text("Launchable apps · ${apps.size}", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(apps, key = { it.packageName }) { app ->
+            items(LocalPagination.page(orderedApps, appPage), key = { it.packageName }) { app ->
                 OutlinedButton(onClick = { selected = app }, modifier = Modifier.fillMaxWidth()) { Text(app.label) }
             }
         }
+        if (LocalPagination.hasMore(orderedApps, appPage)) TextButton(onClick = { appPage++ }, modifier = Modifier.fillMaxWidth()) { Text("Load more apps") }
         Divider()
         Text("Research handoff", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(value = researchQuery, onValueChange = { researchQuery = it }, label = { Text("Search topic") }, modifier = Modifier.fillMaxWidth())

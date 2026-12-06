@@ -197,6 +197,16 @@ class PersistentMemoryStore(context: Context) {
     }
 
     @Synchronized
+    fun upsert(entry: MemoryEntry) {
+        require(entry.id.isNotBlank() && entry.title.isNotBlank() && entry.content.isNotBlank())
+        require(entry.title.length <= 100 && entry.content.length <= 2000)
+        require(!SensitiveContentGuard.containsLikelySensitiveData(entry.title + " " + entry.content)) {
+            "This looks like a credential or sensitive identifier. Raphael will not store it."
+        }
+        vault.write(MemoryCodec.encode(all().filterNot { it.id == entry.id } + entry))
+    }
+
+    @Synchronized
     fun update(id: String, category: MemoryCategory, title: String, content: String) {
         val updated = MemoryCollection.update(all(), id, category, title, content, System.currentTimeMillis())
         vault.write(MemoryCodec.encode(updated))

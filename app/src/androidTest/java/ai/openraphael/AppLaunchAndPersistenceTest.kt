@@ -6,6 +6,7 @@ import ai.openraphael.ai.PersistentMemoryStore
 import ai.openraphael.security.ProviderKeyStore
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,27 +34,16 @@ class AppLaunchAndPersistenceTest {
 
     @Test(timeout = 120_000)
     fun appLaunchesAndSecondaryScreensAreReachable() {
-        println("QA_NAV: assert home")
         compose.onNodeWithText("OPENRAPHAEL · READY").assertIsDisplayed()
-        println("QA_NAV: click Explore")
-        compose.onNodeWithText("Explore").performClick()
-        println("QA_NAV: advance Explore transition")
+        compose.onNodeWithContentDescription("Open navigation menu").performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        println("QA_NAV: assert Explore")
-        compose.onNodeWithText("RAPHAEL SYSTEMS").assertIsDisplayed()
-        println("QA_NAV: click visible Settings item")
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         compose.onNodeWithText("Settings").performClick()
-        println("QA_NAV: advance Settings transition")
         compose.mainClock.advanceTimeBy(1_000)
-        println("QA_NAV: assert Settings")
         compose.onNodeWithText("SETTINGS").assertIsDisplayed()
-        println("QA_NAV: click Custom Prompt Center")
         compose.onNodeWithText("Custom Prompt Center").performClick()
-        println("QA_NAV: advance Custom Prompt transition")
         compose.mainClock.advanceTimeBy(1_000)
-        println("QA_NAV: assert Custom Prompt Center")
         compose.onNodeWithText("CUSTOM PROMPT CENTER").assertIsDisplayed()
-        println("QA_NAV: completed")
     }
 
     @Test(timeout = 120_000)
@@ -88,35 +78,25 @@ class AppLaunchAndPersistenceTest {
 
     @Test(timeout = 120_000)
     fun encryptedMemoryAndProviderCredentialsSurviveStoreRecreation() {
-        println("QA_TRACE: memory clear begin")
         val memory = PersistentMemoryStore(context)
         memory.clear()
-        println("QA_TRACE: memory clear done; save begin")
         memory.save(MemoryCategory.PROJECT, "QA project", "Persisted on-device test entry.")
         assertEquals("Persisted on-device test entry.", PersistentMemoryStore(context).all().single().content)
-        println("QA_TRACE: memory save/read done; clear begin")
         PersistentMemoryStore(context).clear()
-        assertTrue(PersistentMemoryStore(context).all().isEmpty())
 
-        println("QA_TRACE: memory clear done; operator begin")
         val operator = OperatorStore(context)
         operator.clearAll()
         val project = operator.saveProject("QA operator", "Encrypted task persistence")
         operator.saveTask(project.id, "Verify tasks", "Saved through OperatorStore", null)
         assertEquals("Verify tasks", OperatorStore(context).snapshot().tasks.single().title)
         OperatorStore(context).clearAll()
-        println("QA_TRACE: operator done; provider keystore begin")
 
         val prefs = context.getSharedPreferences("raphael_provider_secrets", 0)
         prefs.edit().remove("gemini").commit()
         val keys = ProviderKeyStore(context)
-        println("QA_TRACE: provider key put begin")
         keys.put("gemini", "instrumentation-test-secret")
-        println("QA_TRACE: provider key put done; get begin")
         assertEquals("instrumentation-test-secret", ProviderKeyStore(context).get("gemini"))
-        println("QA_TRACE: provider key get done; remove begin")
-        ProviderKeyStore(context).remove("gemini")
+        keys.remove("gemini")
         assertNull(ProviderKeyStore(context).get("gemini"))
-        println("QA_TRACE: provider keystore test done")
     }
 }

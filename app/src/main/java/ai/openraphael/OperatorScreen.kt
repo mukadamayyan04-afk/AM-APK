@@ -55,9 +55,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                 }
             }
         }
+        if (snapshot.projects.size > projectPage * 26) TextButton(onClick = { projectPage++ }) { Text("Load more projects") }
         Text("Tasks · ${snapshot.tasks.size}", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(snapshot.tasks, key = { it.id }) { task ->
+            items(snapshot.tasks.sortedWith(compareByDescending<OperatorTask> { it.createdAt }.thenBy { it.id }).take(taskPage * 26), key = { it.id }) { task ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(task.title, style = MaterialTheme.typography.titleSmall)
@@ -68,7 +69,13 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (task.status != OperatorTaskStatus.COMPLETED) {
-                                OutlinedButton(onClick = { store.updateTask(task.id, OperatorTaskStatus.COMPLETED); refresh(); status = "Task marked complete." }) { Text("Complete") }
+                                OutlinedButton(onClick = {
+                                    val previous = snapshot
+                                    val next = OperatorCore.updateTask(snapshot, task.id, OperatorTaskStatus.COMPLETED, System.currentTimeMillis())
+                                    scope.runOptimisticMutation(previous, next, { snapshot = it }, {
+                                        store.updateTask(task.id, OperatorTaskStatus.COMPLETED)
+                                    }, { status = "Task marked complete." }, { status = "Update failed; previous state restored. " + (it.message ?: "") })
+                                }) { Text("Complete") }
                             }
                             OutlinedButton(onClick = { store.deleteTask(task.id); refresh(); status = "Task deleted." }) { Text("Delete") }
                         }
@@ -77,8 +84,12 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
             }
             item {
                 Text("Upcoming reminders · ${snapshot.reminders.count { it.enabled }}", style = MaterialTheme.typography.titleMedium)
+                if (snapshot.tasks.size > taskPage * 26) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
+                if (snapshot.reminders.count { it.enabled } > reminderPage * 26) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
+                if (snapshot.tasks.size > taskPage * 26) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
+                if (snapshot.reminders.count { it.enabled } > reminderPage * 26) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
             }
-            items(snapshot.reminders.filter { it.enabled }, key = { it.id }) { reminder ->
+            items(snapshot.reminders.filter { it.enabled }.sortedWith(compareByDescending<OperatorReminder> { it.createdAt }.thenBy { it.id }).take(reminderPage * 26), key = { it.id }) { reminder ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(reminder.title, style = MaterialTheme.typography.titleSmall)
@@ -127,30 +138,69 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
             confirmButton = {
                 TextButton(onClick = {
                     runCatching {
-                        when(dialog) {
-                            "project" -> store.saveProject(title, details)
-                            "editProject" -> store.updateProject(editingProjectId ?: error("Project not selected."), title, details)
+                        when (dialog) {
+                            "project" -> {
+                                val project = OperatorCore.createProject(title, details, System.currentTimeMillis())
+                                val previous = snapshot
+                                val next = previous.copy(projects = (previous.projects + project).takeLast(200))
+                                dialog = ""
+                                scope.runOptimisticMutation(previous, next, { snapshot = it }, { store.upsertProject(project) },
+                                    { status = "Project saved." }, { status = "Save failed; previous project list restored. " + (it.message ?: "") })
+                            }
+                            "editProject" -> {
+                                val id = editingProjectId ?: error("Project not selected.")
+                                val current = snapshot.projects.firstOrNull { it.id == id } ?: error("Project not found.")
+                                val updated = current.copy(name = title.trim(), description = details.trim(), updatedAt = System.currentTimeMillis())
+                                require(updated.name.isNotBlank() && updated.name.length <= 100 && updated.description.length <= 2000)
+                                val previous = snapshot
+                                val next = previous.copy(projects = previous.projects.map { if (it.id == id) updated else it })
+                                dialog = ""
+                                scope.runOptimisticMutation(previous, next, { snapshot = it }, { store.upsertProject(updated) },
+                                    { status = "Project updated." }, { status = "Update failed; previous project restored. " + (it.message ?: "") })
+                            }
                             "task" -> {
                                 val dueMinutes = taskDueMinutes.toLongOrNull() ?: error("Enter due minutes.")
                                 require(dueMinutes in 0..525600) { "Choose 0 (no due date) or up to one year." }
-                                val dueAt = if (dueMinutes == 0L) null else System.currentTimeMillis() + dueMinutes * 60_000L
-                                store.saveTask(selectedProjectId, title, details, dueAt)
-                                if (dueAt != null) {
-                                    val reminder = store.saveReminder("Task due: $title", details, dueAt)
-                                    ReminderScheduler.schedule(context, reminder)
-                                }
+                                val now = System.currentTimeMillis()
+                                val dueAt = if (dueMinutes == 0L) null else now + dueMinutes * 60_000L
+                                val task = OperatorCore.createTask(selectedProjectId, title, details, dueAt, now)
+                                val reminder = dueAt?.let { OperatorCore.createReminder("Task due: " + title, details, it, now) }
+                                val previous = snapshot
+                                val next = previous.copy(tasks = (previous.tasks + task).takeLast(500),
+                                    reminders = if (reminder == null) previous.reminders else (previous.reminders + reminder).takeLast(300))
+                                dialog = ""
+                                scope.runOptimisticMutation(previous, next, { snapshot = it }, {
+                                    try {
+                                        store.upsertTask(task)
+                                        reminder?.let { store.upsertReminder(it); ReminderScheduler.schedule(context, it) }
+                                    } catch (error: Throwable) {
+                                        store.deleteTask(task.id)
+                                        reminder?.let { store.deleteReminder(it.id); ReminderScheduler.cancel(context, it.id) }
+                                        throw error
+                                    }
+                                }, { status = "Task saved." }, { status = "Save failed; previous task state restored. " + (it.message ?: "") })
                             }
                             "reminder" -> {
                                 val minutes = delayMinutes.toLongOrNull() ?: error("Enter reminder minutes.")
                                 require(minutes in 1..525600) { "Choose 1 minute to 1 year." }
-                                val reminder = store.saveReminder(title, details, System.currentTimeMillis() + minutes * 60_000L)
-                                ReminderScheduler.schedule(context, reminder)
+                                val now = System.currentTimeMillis()
+                                val reminder = OperatorCore.createReminder(title, details, now + minutes * 60_000L, now)
+                                val previous = snapshot
+                                val next = previous.copy(reminders = (previous.reminders + reminder).takeLast(300))
+                                dialog = ""
+                                scope.runOptimisticMutation(previous, next, { snapshot = it }, {
+                                    try {
+                                        store.upsertReminder(reminder)
+                                        ReminderScheduler.schedule(context, reminder)
+                                    } catch (error: Throwable) {
+                                        store.deleteReminder(reminder.id)
+                                        ReminderScheduler.cancel(context, reminder.id)
+                                        throw error
+                                    }
+                                }, { status = "Reminder scheduled. Android may deliver it later than requested." },
+                                    { status = "Reminder save failed; previous state restored. " + (it.message ?: "") })
                             }
                         }
-                    }.onSuccess {
-                        refresh()
-                        status = when(dialog) { "project" -> "Project saved."; "editProject" -> "Project updated."; "task" -> "Task saved."; else -> "Reminder scheduled. Android may deliver it later than requested." }
-                        dialog = ""
                     }.onFailure { status = it.message ?: "Could not save." }
                 }) { Text("Save") }
             },
