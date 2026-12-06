@@ -45,8 +45,7 @@ fun VoiceOperatorScreen(onSendToChat: (String) -> Unit) {
     val tts = remember {
         TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
-            if (result == TextToSpeech.SUCCESS) {
-                }
+            // Voice inventory is read after initialization by the composable effect.
         }
     }
 
