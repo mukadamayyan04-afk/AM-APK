@@ -71,7 +71,7 @@ private val mainDestinations=listOf(
   }
  ){padding->
   NavHost(navController=nav,startDestination="home",modifier=Modifier.padding(padding)){
-   composable("home"){HomeDashboard(config.displayName,context,featureRevision){nav.navigate(it)}}
+   composable("home"){HomeDashboard(config.displayName,context,featureRevision,{nav.navigate(it)},{text->pendingVoiceText=text;nav.navigate("chat"){launchSingleTop=true}})}
    composable("chat"){
     val promptStore=remember{CustomPromptStore(context)}
     CloudChatScreen(
