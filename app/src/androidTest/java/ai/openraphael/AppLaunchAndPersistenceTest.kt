@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -41,7 +42,7 @@ class AppLaunchAndPersistenceTest {
         compose.onNodeWithText("Settings").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("SETTINGS").assertIsDisplayed()
-        compose.onNodeWithText("Custom Prompt Center").performClick()
+        compose.onAllNodesWithText("Custom Prompt Center").get(1).performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("CUSTOM PROMPT CENTER").assertIsDisplayed()
     }
