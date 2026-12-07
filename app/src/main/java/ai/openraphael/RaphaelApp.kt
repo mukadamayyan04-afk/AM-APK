@@ -65,16 +65,16 @@ private val mainDestinations = listOf(
     val route = entry?.destination?.route
 
     val drawerDestinations = listOf(
-        DrawerDestination("agents", "Agent Center", "agents", Icons.Default.Group),
-        DrawerDestination("automation", "Automation & Reminders", "automation", Icons.Default.Schedule),
+        DrawerDestination("agents", "AI Agents", "agents", Icons.Default.Group),
+        DrawerDestination("automation", "Automation", "automation", Icons.Default.Schedule),
         DrawerDestination("memory", "Memory Center", "memory", Icons.Default.Memory),
-        DrawerDestination("providers", "AI Provider Center", "providers", Icons.Default.Cloud),
-        DrawerDestination("permissions", "Permissions Center", "android_actions", Icons.Default.Security),
-        DrawerDestination("activity", "Activity Logs", "activity", Icons.Default.History),
+        DrawerDestination("providers", "Model Manager & API Control Center", "providers", Icons.Default.Cloud),
+        DrawerDestination("permissions", "Privacy & Security", "android_actions", Icons.Default.Security),
+        DrawerDestination("activity", "Task History & Activity", "activity", Icons.Default.History),
         DrawerDestination("features", "Feature Configuration", "features", Icons.Default.Tune),
         DrawerDestination("prompts", "Custom Prompt Center", "prompts", Icons.Default.EditNote),
         DrawerDestination("settings", "Settings", "settings", Icons.Default.Settings),
-        DrawerDestination("guide", "Quick Start Guide", "guide", Icons.Default.Tune)
+        DrawerDestination("guide", "Help & Support", "guide", Icons.Default.Tune)
     )
 
     ModalNavigationDrawer(
@@ -133,7 +133,7 @@ private val mainDestinations = listOf(
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Default.Menu, contentDescription = "Open navigation menu", tint = Color(0xFF46DFFF))
                     }
-                    Text("OPEN RAPHAEL", color = Color(0xFF46DFFF), style = MaterialTheme.typography.titleMedium)
+                    Text("HAIRA", color = Color(0xFF46DFFF), style = MaterialTheme.typography.titleMedium)
                 }
             },
             bottomBar = {
