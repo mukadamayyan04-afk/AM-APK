@@ -73,7 +73,8 @@ private val mainDestinations = listOf(
         DrawerDestination("activity", "Activity Logs", "activity", Icons.Default.History),
         DrawerDestination("features", "Feature Configuration", "features", Icons.Default.Tune),
         DrawerDestination("prompts", "Custom Prompt Center", "prompts", Icons.Default.EditNote),
-        DrawerDestination("settings", "Settings", "settings", Icons.Default.Settings)
+        DrawerDestination("settings", "Settings", "settings", Icons.Default.Settings),
+        DrawerDestination("guide", "Quick Start Guide", "guide", Icons.Default.TipsAndUpdates)
     )
 
     ModalNavigationDrawer(
@@ -163,6 +164,7 @@ private val mainDestinations = listOf(
             }
         ) { padding ->
             NavHost(navController = nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+                composable("guide") { QuickStartScreen() }
                 composable("home") {
                     HomeDashboard(config.displayName, context, featureRevision,
                         { nav.navigate(it) },
