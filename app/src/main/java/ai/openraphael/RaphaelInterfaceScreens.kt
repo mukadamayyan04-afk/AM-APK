@@ -119,120 +119,118 @@ class FeatureConfigStore(context:Context) {
  navigate:(String)->Unit,
  onSendCommand:(String)->Unit
 ) {
- val featureStore=remember{FeatureConfigStore(context)}
- var reactorState by remember{mutableStateOf("IDLE")}
- var command by remember{mutableStateOf("")}
- var clock by remember{mutableStateOf(java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(java.util.Date()))}
- var date by remember{mutableStateOf(java.text.SimpleDateFormat("MMM dd",java.util.Locale.getDefault()).format(java.util.Date()).uppercase())}
- val transition=rememberInfiniteTransition(label="dashboard-reactor")
- val pulse by transition.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="corePulse")
- LaunchedEffect(Unit) {
-  while(true) {
-   val now=java.util.Date()
-   clock=java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
-   date=java.text.SimpleDateFormat("MMM dd",java.util.Locale.getDefault()).format(now).uppercase()
-   kotlinx.coroutines.delay(15_000)
-  }
- }
- val stateColor=when(reactorState) {
-  "THINKING"->Color(0xFF98D0DA)
-  "EXECUTING"->Color(0xFFF3BF26)
-  "ERROR"->Color(0xFFFF897D)
-  else->RaphaelCyan
- }
- val status=when(reactorState) {
-  "LISTENING"->"Voice standby is controlled from the Voice screen."
-  "THINKING"->"Raphael is preparing a response when you send a chat."
-  "SPEAKING"->"Speech output is available from the Voice screen."
-  "EXECUTING"->"Operator actions require supported permissions and confirmation."
-  "ERROR"->"No operation is running. Check provider and permission settings."
-  else->"Raphael dashboard ready. Choose a module or start a chat."
- }
- Column(
-  Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF060A14),Color(0xFF0B1221),Color(0xFF071321)))).padding(horizontal=16.dp, vertical=12.dp),
-  verticalArrangement=Arrangement.spacedBy(15.dp)
+ val configRepository=remember(context){ConfigRepository(context.applicationContext)}
+ val config by configRepository.config.collectAsState(initial=AppConfig())
+ val providerName=config.selectedProvider.uppercase()
+ val providerConfigured=remember(context,config.selectedProvider){runCatching{
+  ai.openraphael.security.ProviderKeyStore(context).has(config.selectedProvider)
+ }.getOrDefault(false)}
+ val memoryCount=remember(context,featureRevision){runCatching{
+  ai.openraphael.ai.PersistentMemoryStore(context).all().size
+ }.getOrDefault(0)}
+ val recentActivity=remember(context,featureRevision){runCatching{
+  ai.openraphael.ai.OperatorStore(context).snapshot().activity
+   .sortedWith(compareByDescending<ai.openraphael.ai.OperatorActivity>{it.timestampEpochMs}.thenBy{it.id})
+   .take(2)
+ }.getOrDefault(emptyList())}
+ val transition=rememberInfiniteTransition(label="haira-reactor")
+ val pulse by transition.animateFloat(.96f,1.04f,infiniteRepeatable(tween(1700),RepeatMode.Reverse),label="corePulse")
+ val greetingName=displayName.takeIf{it.isNotBlank() && !it.equals("OpenRaphael",true)} ?: "Sir Ji"
+ LazyColumn(
+  Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070B14),Color(0xFF0B1422),Color(0xFF070B14)))).padding(horizontal=16.dp),
+  verticalArrangement=Arrangement.spacedBy(16.dp),
+  contentPadding=PaddingValues(top=16.dp,bottom=24.dp)
  ) {
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-    Box(Modifier.size(36.dp).border(1.dp,RaphaelCyan.copy(alpha=.55f),CircleShape),contentAlignment=Alignment.Center) {
-     Text("◎",color=RaphaelCyan,style=MaterialTheme.typography.titleLarge)
-    }
-    Column {
-     Text("RAPHAEL",color=Color.White,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-     Text("OPENRAPHAEL · READY",color=Color(0xFF2EE6A6),style=MaterialTheme.typography.labelSmall)
-    }
-   }
-   Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-    Column(horizontalAlignment=Alignment.End) {
-     Text(clock,color=Color.White,style=MaterialTheme.typography.titleSmall)
-     Text("$date · LOCAL",color=Color(0xFF98D0DA),style=MaterialTheme.typography.labelSmall)
-    }
-    IconButton(onClick={navigate("settings")}) { Icon(Icons.Default.Settings, contentDescription = "Open settings", tint = Color(0xFF98D0DA)) }
+  item {
+   Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    Text("Good morning, $greetingName",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+    Text("Your personal intelligence system is ready.",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.bodySmall)
    }
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-   Column(Modifier.weight(1f)) {
-    Text("Good day, ${displayName.ifBlank{"Sir"}}.",color=Color.White,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
-    Text(status,color=Color(0xFF98D0DA),style=MaterialTheme.typography.bodySmall)
-   }
-   Surface(shape=RoundedCornerShape(50),color=stateColor.copy(alpha=.14f),border=androidx.compose.foundation.BorderStroke(1.dp,stateColor.copy(alpha=.65f))) {
-    Text(reactorState,Modifier.padding(horizontal=11.dp,vertical=6.dp),color=stateColor,style=MaterialTheme.typography.labelSmall)
+  item {
+   Column(
+    Modifier.fillMaxWidth().background(Color(0xFF0B1626),RoundedCornerShape(22.dp))
+     .border(1.dp,Color(0xFF1B4260),RoundedCornerShape(22.dp)).padding(vertical=18.dp),
+    horizontalAlignment=Alignment.CenterHorizontally,
+    verticalArrangement=Arrangement.spacedBy(7.dp)
+   ) {
+    Box(Modifier.size(132.dp),contentAlignment=Alignment.Center) {
+     Box(Modifier.size(126.dp).scale(pulse).border(2.dp,RaphaelCyan.copy(alpha=.8f),CircleShape))
+     Box(Modifier.size(104.dp).border(1.dp,Color(0xFF477BFF),CircleShape))
+     Surface(Modifier.size(78.dp).scale(1.02f/pulse),shape=CircleShape,color=Color(0xFF12334B),border=androidx.compose.foundation.BorderStroke(1.5.dp,RaphaelCyan)) {
+      Box(contentAlignment=Alignment.Center){Text("H",color=RaphaelCyan,style=MaterialTheme.typography.displayMedium,fontWeight=FontWeight.Bold)}
+     }
+    }
+    Text("HAIRA CORE",color=Color.White,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp)
+    Text("PERSONAL AI SYSTEM",color=Color(0xFF4CE0A1),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+    Text("Reasoning  •  Memory  •  Voice",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.labelSmall)
    }
   }
-  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-   Box(Modifier.size(250.dp).background(Color(0xFF04070E),CircleShape).border(1.dp,Color(0xFF18334A),CircleShape),contentAlignment=Alignment.Center) {
-    Box(Modifier.size(214.dp).background(RaphaelCyan.copy(alpha=.035f),CircleShape).border(1.dp,stateColor.copy(alpha=.5f),CircleShape).scale(pulse))
-    Box(Modifier.size(184.dp).border(2.dp,Color(0xFF46DFFF).copy(alpha=.55f),CircleShape).scale(1.02f/pulse))
-    Box(Modifier.size(146.dp).border(1.dp,stateColor.copy(alpha=.7f),CircleShape),contentAlignment=Alignment.Center) {
-     Surface(Modifier.size(102.dp).scale(pulse),shape=CircleShape,color=Color(0xFF123D5B),border=androidx.compose.foundation.BorderStroke(2.dp,stateColor)) {
-      Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-       Text("R",color=Color.White,style=MaterialTheme.typography.displayLarge)
-       Text("AI CORE",color=stateColor,style=MaterialTheme.typography.labelSmall)
+  item {
+   Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Text("QUICK ACCESS",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.Bold)
+    Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+     DashTile("NEW CHAT","Start a conversation",Modifier.weight(1f)){navigate("chat")}
+     DashTile("VOICE MODE","Talk naturally",Modifier.weight(1f)){navigate("voice")}
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+     DashTile("MEMORY CENTER","Context and preferences",Modifier.weight(1f)){navigate("memory")}
+     DashTile("AI AGENTS","Specialist workflows",Modifier.weight(1f)){navigate("agents")}
+    }
+   }
+  }
+  item {
+   Column(
+    Modifier.fillMaxWidth().background(RaphaelPanel,RoundedCornerShape(18.dp))
+     .border(1.dp,Color(0xFF24354B),RoundedCornerShape(18.dp)).padding(14.dp),
+    verticalArrangement=Arrangement.spacedBy(10.dp)
+   ) {
+    Text("SYSTEM OVERVIEW",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.Bold)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+     Column(Modifier.weight(1f).background(Color(0xFF17263A),RoundedCornerShape(12.dp)).padding(11.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Text("ACTIVE PROVIDER",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.labelSmall)
+      Text(providerName,color=Color.White,fontWeight=FontWeight.SemiBold)
+     }
+     Column(Modifier.weight(1f).background(Color(0xFF17263A),RoundedCornerShape(12.dp)).padding(11.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Text("MEMORY",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.labelSmall)
+      Text("$memoryCount saved",color=Color.White,fontWeight=FontWeight.SemiBold)
+     }
+    }
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+     Box(Modifier.size(8.dp).background(if(providerConfigured)Color(0xFF4CE0A1) else Color(0xFFF3BF26),CircleShape))
+     Text(if(providerConfigured)"Provider credential saved on this device" else "Provider setup required",color=Color.White,style=MaterialTheme.typography.bodySmall)
+    }
+    Text("Hybrid runtime • Cloud provider: $providerName",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.bodySmall)
+    TextButton(onClick={navigate("providers")}){Text("Manage models and API settings")}
+   }
+  }
+  item {
+   Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+     Text("RECENT ACTIVITY",color=RaphaelCyan,style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.Bold)
+     TextButton(onClick={navigate("activity")}){Text("VIEW ALL")}
+    }
+    if(recentActivity.isEmpty()) {
+     Text("No recent activity yet. Your task and assistant activity will appear here.",color=Color(0xFF9BAFC5),style=MaterialTheme.typography.bodySmall)
+    } else {
+     recentActivity.forEach { entry ->
+      Column(Modifier.fillMaxWidth().background(RaphaelPanel,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+       Text(entry.action,color=Color.White,fontWeight=FontWeight.SemiBold)
+       Text(entry.result,color=Color(0xFF9BAFC5),style=MaterialTheme.typography.bodySmall,maxLines=2)
       }
      }
     }
    }
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
-    listOf("IDLE","LISTENING","THINKING","SPEAKING","EXECUTING","ERROR").forEach { state ->
-     val active=reactorState==state
-     TextButton(onClick={reactorState=state},contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp),colors=ButtonDefaults.textButtonColors(contentColor=if(active)stateColor else Color(0xFF98D0DA))) {
-      Text(state,style=MaterialTheme.typography.labelSmall)
-     }
-    }
-   }
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-   DashTile("PROVIDER","Manage cloud AI",Modifier.weight(1f)){navigate("providers")}
-   DashTile("MEMORY","Saved context",Modifier.weight(1f)){navigate("memory")}
-   DashTile("TASKS","Projects & reminders",Modifier.weight(1f)){navigate("operator")}
-  }
-  Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-   Text("QUICK COMMANDS",color=Color(0xFF98D0DA),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-    DashTile("AGENT CENTER","Specialist profiles",Modifier.weight(1f)){navigate("agents")}
-    DashTile("PROMPT EDITOR","Custom instructions",Modifier.weight(1f)){navigate("prompts")}
+  item {
+   Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+    DashTile("TASKS","Projects and reminders",Modifier.weight(1f)){navigate("operator")}
+    DashTile("SETTINGS","Personalize HAIRA",Modifier.weight(1f)){navigate("settings")}
    }
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-    DashTile("DIAGNOSTICS","Activity reports",Modifier.weight(1f)){navigate("activity")}
-    DashTile("PRIVACY GUARD","Permissions",Modifier.weight(1f)){navigate("permissions")}
-   }
-  }
-  Row(Modifier.fillMaxWidth().background(Color(0xFF10192D),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFF18334A),RoundedCornerShape(12.dp)).padding(7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-   IconButton(onClick={navigate("voice")}) { Icon(Icons.Default.Mic, contentDescription = "Open voice assistant", tint = RaphaelCyan) }
-   androidx.compose.material3.OutlinedTextField(
-    value=command,onValueChange={command=it},modifier=Modifier.weight(1f),
-    placeholder={Text("Issue command to Raphael…",style=MaterialTheme.typography.bodySmall)},
-    singleLine=true,shape=RoundedCornerShape(8.dp),
-    colors=OutlinedTextFieldDefaults.colors(
-     focusedBorderColor=RaphaelCyan,unfocusedBorderColor=Color.Transparent,
-     focusedTextColor=Color.White,unfocusedTextColor=Color.White,
-     focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent
-    )
-   )
-   Button(enabled=command.isNotBlank(),onClick={onSendCommand(command.trim());command="";reactorState="THINKING"},contentPadding=PaddingValues(horizontal=14.dp,vertical=10.dp)) { Icon(Icons.Default.Send, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Send") }
   }
  }
 }
+
 @Composable private fun DashTile(title:String,detail:String,modifier:Modifier=Modifier,onClick:()->Unit) {
  Card(onClick=onClick,modifier=modifier,colors=CardDefaults.cardColors(containerColor=RaphaelPanel)) {
   Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(title,color=RaphaelCyan,fontWeight=FontWeight.Bold);Text(detail,style=MaterialTheme.typography.bodySmall)}
