@@ -78,13 +78,13 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                         Text(project.name, style = MaterialTheme.typography.titleSmall)
                         if (project.description.isNotBlank()) Text(project.description, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
+                            OutlinedButton(enabled = !mutationBusy, onClick = {
                                 editingProjectId = project.id
                                 title = project.name
                                 details = project.description
                                 dialog = "editProject"
                             }) { Text("Edit") }
-                            OutlinedButton(onClick = { pendingDelete = "project" to project.id }) { Text("Delete") }
+                            OutlinedButton(enabled = !mutationBusy, onClick = { pendingDelete = "project" to project.id }) { Text("Delete") }
                         }
                     }
                 }
@@ -120,7 +120,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                     })
                                 }) { Text("Complete") }
                             }
-                            OutlinedButton(onClick = { pendingDelete = "task" to task.id }) { Text("Delete") }
+                            OutlinedButton(enabled = !mutationBusy, onClick = { pendingDelete = "task" to task.id }) { Text("Delete") }
                         }
                     }
                 }
@@ -135,7 +135,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(reminder.title, style = MaterialTheme.typography.titleSmall)
                         Text("Due: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(reminder.triggerAtEpochMs))}", style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = { pendingDelete = "reminder" to reminder.id }) { Text("Cancel reminder") }
+                        OutlinedButton(enabled = !mutationBusy, onClick = { pendingDelete = "reminder" to reminder.id }) { Text("Cancel reminder") }
                     }
                 }
             }

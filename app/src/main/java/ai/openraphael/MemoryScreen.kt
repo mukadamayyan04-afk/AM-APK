@@ -23,6 +23,7 @@ fun MemoryScreen() {
     var editingId by remember { mutableStateOf<String?>(null) }
     var historyEnabled by remember { mutableStateOf(history.isEnabled()) }
     var notice by remember { mutableStateOf("Memory is private to this device. Save items manually.") }
+    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var page by remember { mutableIntStateOf(1) }
     val orderedEntries = remember(entries) { entries.sortedWith(compareByDescending<MemoryEntry> { it.updatedAt }.thenBy { it.id }) }
@@ -69,14 +70,15 @@ fun MemoryScreen() {
                 val previous = entries
                 val next = (previous.filterNot { it.id == entry.id } + entry)
                     .filter { query.isBlank() || (it.title + " " + it.content + " " + it.category.name).contains(query, ignoreCase = true) }
+                saving = true
                 scope.runOptimisticMutation(previous, next, { entries = it }, {
                     memory.upsert(entry)
                 }, {
-                    title = ""; content = ""; editingId = null; notice = "Memory saved on this device."
-                }, { notice = "Save failed; previous memory state restored. " + (it.message ?: "") })
+                    title = ""; content = ""; editingId = null; notice = "Memory saved on this device."; saving = false
+                }, { notice = "Save failed; previous memory state restored. " + (it.message ?: ""); saving = false })
             }.onFailure { notice = it.message ?: "Could not save memory." }
-        }, enabled = title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(if (editingId == null) "Save memory" else "Update memory")
+        }, enabled = !saving && title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(if (saving) "Saving…" else if (editingId == null) "Save memory" else "Update memory")
         }
         OutlinedTextField(value = query, onValueChange = { query = it; page = 1; refresh() }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
         Text("Saved items: ${entries.size}", style = MaterialTheme.typography.titleSmall)
@@ -88,15 +90,15 @@ fun MemoryScreen() {
                         Text(entry.category.name.lowercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         Text(entry.content)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { editingId = entry.id; title = entry.title; content = entry.content; category = entry.category }) { Text("Edit") }
-                            TextButton(onClick = { memory.delete(entry.id); refresh(); notice = "Memory deleted." }) { Text("Delete") }
+                            TextButton(enabled = !saving, onClick = { editingId = entry.id; title = entry.title; content = entry.content; category = entry.category }) { Text("Edit") }
+                            TextButton(enabled = !saving, onClick = { memory.delete(entry.id); refresh(); notice = "Memory deleted." }) { Text("Delete") }
                         }
                     }
                 }
             }
         }
         if (LocalPagination.hasMore(orderedEntries, page)) TextButton(onClick = { page++ }) { Text("Load more memories") }
-        TextButton(onClick = { memory.clear(); refresh(); notice = "All saved memories deleted." }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
+        TextButton(enabled = !saving, onClick = { memory.clear(); refresh(); notice = "All saved memories deleted." }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
         Text(notice, style = MaterialTheme.typography.bodySmall)
     }
 }
