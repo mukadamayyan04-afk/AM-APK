@@ -357,6 +357,7 @@ class FeatureConfigStore(context:Context) {
  }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun AutomationCenterScreen(context:Context,openTasks:()->Unit) {
  val store=remember{ai.openraphael.ai.OperatorStore(context)}
  var snapshot by remember{mutableStateOf(store.snapshot())}
