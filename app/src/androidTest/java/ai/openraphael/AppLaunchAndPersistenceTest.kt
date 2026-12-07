@@ -35,7 +35,8 @@ class AppLaunchAndPersistenceTest {
 
     @Test(timeout = 120_000)
     fun appLaunchesAndSecondaryScreensAreReachable() {
-        compose.onNodeWithText("OPENRAPHAEL · READY").assertIsDisplayed()
+        compose.onNodeWithText("HAIRA CORE").assertIsDisplayed()
+        compose.onNodeWithText("PERSONAL AI SYSTEM").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open navigation menu").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Settings").assertIsDisplayed()
