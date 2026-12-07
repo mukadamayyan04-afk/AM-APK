@@ -9,12 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { OperatorStore(context) }
-    var snapshot by remember { mutableStateOf(store.snapshot()) }
+    var snapshot by remember { mutableStateOf(OperatorSnapshot()) }
     var dialog by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
@@ -24,50 +27,79 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var projectMenu by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Operator data is encrypted and stored on this device.") }
+    var pendingDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var mutationBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var projectPage by remember { mutableIntStateOf(1) }
     var taskPage by remember { mutableIntStateOf(1) }
     var reminderPage by remember { mutableIntStateOf(1) }
 
-    fun refresh() { snapshot = store.snapshot() }
+    LaunchedEffect(Unit) {
+        snapshot = withContext(Dispatchers.IO) { store.snapshot() }
+    }
+
+    val orderedProjects = remember(snapshot.projects) {
+        snapshot.projects.sortedWith(compareByDescending<OperatorProject> { it.createdAt }.thenBy { it.id })
+    }
+    val orderedTasks = remember(snapshot.tasks) {
+        snapshot.tasks.sortedWith(compareByDescending<OperatorTask> { it.createdAt }.thenBy { it.id })
+    }
+    val orderedReminders = remember(snapshot.reminders) {
+        snapshot.reminders.filter { it.enabled }
+            .sortedWith(compareBy<OperatorReminder> { it.triggerAtEpochMs }.thenBy { it.id })
+    }
+    val visibleProjects = LocalPagination.page(orderedProjects, projectPage)
+    val visibleTasks = LocalPagination.page(orderedTasks, taskPage)
+    val visibleReminders = LocalPagination.page(orderedReminders, reminderPage)
+
+    fun refresh() {
+        scope.launch {
+            snapshot = withContext(Dispatchers.IO) { store.snapshot() }
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("PERSONAL OPERATOR", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text(status, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { title = ""; details = ""; dialog = "project" }, modifier = Modifier.weight(1f)) { Text("New project") }
-            Button(onClick = { title = ""; details = ""; selectedProjectId = null; taskDueMinutes = "0"; dialog = "task" }, modifier = Modifier.weight(1f)) { Text("New task") }
+            Button(onClick = { title = ""; details = ""; dialog = "project" }, enabled = !mutationBusy, modifier = Modifier.weight(1f)) { Text("New project") }
+            Button(onClick = { title = ""; details = ""; selectedProjectId = null; taskDueMinutes = "0"; dialog = "task" }, enabled = !mutationBusy, modifier = Modifier.weight(1f)) { Text("New task") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }, modifier = Modifier.weight(1f)) { Text("Reminder") }
-            OutlinedButton(onClick = onOpenAndroidActions, modifier = Modifier.weight(1f)) { Text("Android actions") }
+            OutlinedButton(onClick = { title = ""; details = ""; delayMinutes = "10"; dialog = "reminder" }, enabled = !mutationBusy, modifier = Modifier.weight(1f)) { Text("Reminder") }
+            OutlinedButton(onClick = onOpenAndroidActions, enabled = !mutationBusy, modifier = Modifier.weight(1f)) { Text("Android actions") }
         }
-        Text("Projects · ${snapshot.projects.size}", style = MaterialTheme.typography.titleMedium)
-        snapshot.projects.sortedWith(compareByDescending<OperatorProject> { it.createdAt }.thenBy { it.id }).take(projectPage * LocalPagination.DEFAULT_PAGE_SIZE).forEach { project ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(project.name, style = MaterialTheme.typography.titleSmall)
-                    if (project.description.isNotBlank()) Text(project.description, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { editingProjectId = project.id; title = project.name; details = project.description; dialog = "editProject" }) { Text("Edit") }
-                        OutlinedButton(onClick = {
-                            runCatching { store.deleteProject(project.id) }
-                                .onSuccess { refresh(); status = "Project deleted." }
-                                .onFailure { status = it.message ?: "Could not delete project." }
-                        }) { Text("Delete") }
+
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("Projects · ${snapshot.projects.size}", style = MaterialTheme.typography.titleMedium) }
+            items(visibleProjects, key = { "project-${it.id}" }) { project ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(project.name, style = MaterialTheme.typography.titleSmall)
+                        if (project.description.isNotBlank()) Text(project.description, style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                editingProjectId = project.id
+                                title = project.name
+                                details = project.description
+                                dialog = "editProject"
+                            }) { Text("Edit") }
+                            OutlinedButton(onClick = { pendingDelete = "project" to project.id }) { Text("Delete") }
+                        }
                     }
                 }
             }
-        }
-        if (snapshot.projects.size > projectPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { projectPage++ }) { Text("Load more projects") }
-        Text("Tasks · ${snapshot.tasks.size}", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(snapshot.tasks.sortedWith(compareByDescending<OperatorTask> { it.createdAt }.thenBy { it.id }).take(taskPage * LocalPagination.DEFAULT_PAGE_SIZE), key = { it.id }) { task ->
+            if (LocalPagination.hasMore(orderedProjects, projectPage)) {
+                item { TextButton(onClick = { projectPage++ }) { Text("Load more projects") } }
+            }
+
+            item { Text("Tasks · ${snapshot.tasks.size}", style = MaterialTheme.typography.titleMedium) }
+            items(visibleTasks, key = { "task-${it.id}" }) { task ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(task.title, style = MaterialTheme.typography.titleSmall)
                         if (task.details.isNotBlank()) Text(task.details, style = MaterialTheme.typography.bodySmall)
-                        Text("Status: ${task.status.name.replace('_',' ')}", style = MaterialTheme.typography.labelSmall)
+                        Text("Status: ${task.status.name.replace('_', ' ')}", style = MaterialTheme.typography.labelSmall)
                         task.dueAtEpochMs?.let { due ->
                             Text("Due: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(due))}", style = MaterialTheme.typography.bodySmall)
                         }
@@ -78,67 +110,134 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                     val next = OperatorCore.updateTask(snapshot, task.id, OperatorTaskStatus.COMPLETED, System.currentTimeMillis())
                                     scope.runOptimisticMutation(previous, next, { snapshot = it }, {
                                         store.updateTask(task.id, OperatorTaskStatus.COMPLETED)
-                                    }, { status = "Task marked complete." }, { status = "Update failed; previous state restored. " + (it.message ?: "") })
+                                    }, { status = "Task marked complete." }, {
+                                        status = "Update failed; previous state restored. " + (it.message ?: "")
+                                    })
                                 }) { Text("Complete") }
                             }
-                            OutlinedButton(onClick = { store.deleteTask(task.id); refresh(); status = "Task deleted." }) { Text("Delete") }
+                            OutlinedButton(onClick = { pendingDelete = "task" to task.id }) { Text("Delete") }
                         }
                     }
                 }
             }
-            item {
-                Text("Upcoming reminders · ${snapshot.reminders.count { it.enabled }}", style = MaterialTheme.typography.titleMedium)
-                if (snapshot.tasks.size > taskPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { taskPage++ }) { Text("Load more tasks") }
-                if (snapshot.reminders.count { it.enabled } > reminderPage * LocalPagination.DEFAULT_PAGE_SIZE) TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") }
+            if (LocalPagination.hasMore(orderedTasks, taskPage)) {
+                item { TextButton(onClick = { taskPage++ }) { Text("Load more tasks") } }
             }
-            items(snapshot.reminders.filter { it.enabled }.sortedWith(compareByDescending<OperatorReminder> { it.createdAt }.thenBy { it.id }).take(reminderPage * LocalPagination.DEFAULT_PAGE_SIZE), key = { it.id }) { reminder ->
+
+            item { Text("Upcoming reminders · ${orderedReminders.size}", style = MaterialTheme.typography.titleMedium) }
+            items(visibleReminders, key = { "reminder-${it.id}" }) { reminder ->
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(reminder.title, style = MaterialTheme.typography.titleSmall)
                         Text("Due: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(reminder.triggerAtEpochMs))}", style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton(onClick = { ReminderScheduler.cancel(context, reminder.id); store.setReminderEnabled(reminder.id, false); refresh(); status = "Reminder cancelled." }) { Text("Cancel reminder") }
+                        OutlinedButton(onClick = { pendingDelete = "reminder" to reminder.id }) { Text("Cancel reminder") }
                     }
                 }
             }
+            if (LocalPagination.hasMore(orderedReminders, reminderPage)) {
+                item { TextButton(onClick = { reminderPage++ }) { Text("Load more reminders") } }
+            }
+
             item {
                 Text("Recent activity", style = MaterialTheme.typography.titleMedium)
-                snapshot.activity.takeLast(8).reversed().forEach { Text("${it.action} — ${it.result}", style = MaterialTheme.typography.bodySmall) }
+                snapshot.activity.takeLast(8).reversed().forEach {
+                    Text("${it.action} — ${it.result}", style = MaterialTheme.typography.bodySmall)
+                }
                 Text("Execution reports · ${snapshot.reports.size}", style = MaterialTheme.typography.titleMedium)
-                snapshot.reports.takeLast(5).reversed().forEach { Text("${it.operation}: ${it.status} — ${it.summary}", style = MaterialTheme.typography.bodySmall) }
+                snapshot.reports.takeLast(5).reversed().forEach {
+                    Text("${it.operation}: ${it.status} — ${it.summary}", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
+    }
+
+    pendingDelete?.let { target ->
+        val (kind, id) = target
+        val label = when (kind) {
+            "project" -> "project"
+            "task" -> "task"
+            else -> "reminder"
+        }
+        AlertDialog(
+            onDismissRequest = { if (!mutationBusy) pendingDelete = null },
+            title = { Text(if (kind == "reminder") "Cancel reminder?" else "Delete $label?") },
+            text = {
+                Text(when (kind) {
+                    "project" -> "This permanently removes the project if no tasks are linked to it."
+                    "task" -> "This permanently removes this task."
+                    else -> "This stops the scheduled reminder and removes its record."
+                })
+            },
+            confirmButton = {
+                TextButton(enabled = !mutationBusy, onClick = {
+                    mutationBusy = true
+                    status = if (kind == "reminder") "Cancelling reminder…" else "Deleting $label…"
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                when (kind) {
+                                    "project" -> store.deleteProject(id)
+                                    "task" -> store.deleteTask(id)
+                                    else -> {
+                                        ReminderScheduler.cancel(context, id)
+                                        store.deleteReminder(id)
+                                    }
+                                }
+                            }
+                        }
+                        result.onSuccess {
+                            snapshot = withContext(Dispatchers.IO) { store.snapshot() }
+                            status = if (kind == "reminder") "Reminder cancelled." else "${label.replaceFirstChar { it.uppercase() }} deleted."
+                            pendingDelete = null
+                        }.onFailure {
+                            status = it.message ?: "Could not update this item."
+                        }
+                        mutationBusy = false
+                    }
+                }) { Text(if (kind == "reminder") "Cancel reminder" else "Delete") }
+            },
+            dismissButton = {
+                TextButton(enabled = !mutationBusy, onClick = { pendingDelete = null }) { Text("Keep") }
+            }
+        )
     }
 
     if (dialog.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { dialog = "" },
-            title = { Text(when(dialog) { "project" -> "Create project"; "editProject" -> "Edit project"; "task" -> "Create task"; else -> "Schedule reminder" }) },
+            title = { Text(when (dialog) {
+                "project" -> "Create project"
+                "editProject" -> "Edit project"
+                "task" -> "Create task"
+                else -> "Schedule reminder"
+            }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details (optional)") })
-                    if (dialog == "reminder") OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit).take(5) }, label = { Text("Minutes from now") }, singleLine = true)
+                    if (dialog == "reminder") {
+                        OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit).take(5) }, label = { Text("Minutes from now") }, singleLine = true)
+                    }
                     if (dialog == "task") {
-                        OutlinedTextField(
-                            value = taskDueMinutes,
-                            onValueChange = { taskDueMinutes = it.filter(Char::isDigit).take(6) },
-                            label = { Text("Due in minutes (0 = no due date)") },
-                            singleLine = true
-                        )
+                        OutlinedTextField(value = taskDueMinutes, onValueChange = { taskDueMinutes = it.filter(Char::isDigit).take(6) }, label = { Text("Due in minutes (0 = no due date)") }, singleLine = true)
                     }
                     if (dialog == "task" && snapshot.projects.isNotEmpty()) {
                         Box {
-                            OutlinedButton(onClick = { projectMenu = true }) { Text("Project: " + (snapshot.projects.firstOrNull { it.id == selectedProjectId }?.name ?: "Unassigned")) }
+                            OutlinedButton(onClick = { projectMenu = true }) {
+                                Text("Project: " + (snapshot.projects.firstOrNull { it.id == selectedProjectId }?.name ?: "Unassigned"))
+                            }
                             DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
                                 DropdownMenuItem(text = { Text("Unassigned") }, onClick = { selectedProjectId = null; projectMenu = false })
-                                snapshot.projects.forEach { project -> DropdownMenuItem(text = { Text(project.name) }, onClick = { selectedProjectId = project.id; projectMenu = false }) }
+                                snapshot.projects.forEach { project ->
+                                    DropdownMenuItem(text = { Text(project.name) }, onClick = { selectedProjectId = project.id; projectMenu = false })
+                                }
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !mutationBusy, onClick = {
                     runCatching {
                         when (dialog) {
                             "project" -> {
@@ -168,8 +267,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                 val task = OperatorCore.createTask(selectedProjectId, title, details, dueAt, now)
                                 val reminder = dueAt?.let { OperatorCore.createReminder("Task due: " + title, details, it, now) }
                                 val previous = snapshot
-                                val next = previous.copy(tasks = (previous.tasks + task).takeLast(500),
-                                    reminders = if (reminder == null) previous.reminders else (previous.reminders + reminder).takeLast(300))
+                                val next = previous.copy(
+                                    tasks = (previous.tasks + task).takeLast(500),
+                                    reminders = if (reminder == null) previous.reminders else (previous.reminders + reminder).takeLast(300)
+                                )
                                 dialog = ""
                                 scope.runOptimisticMutation(previous, next, { snapshot = it }, {
                                     try {
@@ -180,7 +281,9 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                         reminder?.let { store.deleteReminder(it.id); ReminderScheduler.cancel(context, it.id) }
                                         throw error
                                     }
-                                }, { status = "Task saved." }, { status = "Save failed; previous task state restored. " + (it.message ?: "") })
+                                }, { status = "Task saved." }, {
+                                    status = "Save failed; previous task state restored. " + (it.message ?: "")
+                                })
                             }
                             "reminder" -> {
                                 val minutes = delayMinutes.toLongOrNull() ?: error("Enter reminder minutes.")
@@ -199,8 +302,9 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                         ReminderScheduler.cancel(context, reminder.id)
                                         throw error
                                     }
-                                }, { status = "Reminder scheduled. Android may deliver it later than requested." },
-                                    { status = "Reminder save failed; previous state restored. " + (it.message ?: "") })
+                                }, { status = "Reminder scheduled. Android may deliver it later than requested." }, {
+                                    status = "Reminder save failed; previous state restored. " + (it.message ?: "")
+                                })
                             }
                         }
                     }.onFailure { status = it.message ?: "Could not save." }

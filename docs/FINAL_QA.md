@@ -28,7 +28,7 @@ gradle :app:connectedDebugAndroidTest
 ## Automated coverage
 - JVM unit tests cover provider configuration and HTTP adapter behavior, retry/fallback rules, SSE streaming, memory privacy and codec behavior, task/project/reminder core logic, file-analysis policy, emotional-intelligence rules and wake-phrase parsing.
 - MockWebServer tests exercise request formatting and error handling without using real API credentials or consuming provider quota.
-- Android instrumentation tests launch MainActivity, navigate to Explore and Custom Prompt Center, and verify prompt/feature persistence plus Android Keystore-backed memory and provider credential persistence.
+- Android instrumentation tests launch MainActivity, open the navigation drawer, then navigate to Settings and Custom Prompt Center, and verify prompt/feature persistence plus Android Keystore-backed memory and provider credential persistence.
 - CI runs JVM tests, assembles the debug APK, boots an Android emulator and runs connected instrumentation tests before uploading the APK artifact.
 
 ## Verification boundaries
