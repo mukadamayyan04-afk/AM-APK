@@ -16,7 +16,9 @@ import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-enum class BackgroundAiStatus { QUEUED, RUNNING, SUCCEEDED, FAILED }
+enum class BackgroundAiStatus { QUEUED, RUNNING, SUCCEEDED, FAILED;
+    val isTerminal: Boolean get() = this == SUCCEEDED || this == FAILED
+}
 
 data class BackgroundAiTask(
     val id: String,
@@ -96,6 +98,7 @@ class BackgroundAiWorker(context: Context, params: WorkerParameters) : Coroutine
         val id = inputData.getString(BackgroundAiQueue.INPUT_TASK_ID) ?: return Result.failure()
         val store = BackgroundAiTaskStore(applicationContext)
         val task = store.get(id) ?: return Result.failure()
+        if (task.status.isTerminal) return if (task.status == BackgroundAiStatus.SUCCEEDED) Result.success() else Result.failure()
         val now = System.currentTimeMillis()
         store.save(task.copy(status = BackgroundAiStatus.RUNNING, error = "", updatedAt = now))
         return try {

@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -25,6 +26,7 @@ object ReminderScheduler {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(workDataOf(ReminderWorker.KEY_ID to reminder.id))
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(PREFIX + reminder.id, ExistingWorkPolicy.REPLACE, request)
     }
