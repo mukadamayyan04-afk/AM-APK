@@ -22,6 +22,13 @@ class LocalPaginationTest {
     }
 
     @Test
+    fun veryLargePageNumbersDoNotOverflow() {
+        val records = (1..30).toList()
+        assertEquals(records, LocalPagination.page(records, Int.MAX_VALUE))
+        assertFalse(LocalPagination.hasMore(records, Int.MAX_VALUE))
+    }
+
+    @Test
     fun pageSizeCanBeConfigured() {
         val records = (1..30).toList()
         assertEquals(10, LocalPagination.page(records, 1, 10).size)

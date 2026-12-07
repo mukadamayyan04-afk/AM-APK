@@ -13,11 +13,12 @@ object LocalPagination {
     fun <T> page(items: List<T>, page: Int, pageSize: Int = DEFAULT_PAGE_SIZE): List<T> {
         require(page >= 1)
         require(pageSize in 1..200)
-        return items.take((page * pageSize).coerceAtMost(items.size))
+        val requestedCount = page.toLong() * pageSize.toLong()
+        return items.take(requestedCount.coerceAtMost(items.size.toLong()).toInt())
     }
 
     fun <T> hasMore(items: List<T>, page: Int, pageSize: Int = DEFAULT_PAGE_SIZE): Boolean =
-        items.size > page * pageSize
+        items.size.toLong() > page.toLong() * pageSize.toLong()
 }
 
 /** Apply reversible UI state immediately; persist off the main thread and restore on failure. */
