@@ -108,10 +108,15 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                 OutlinedButton(onClick = {
                                     val previous = snapshot
                                     val next = OperatorCore.updateTask(snapshot, task.id, OperatorTaskStatus.COMPLETED, System.currentTimeMillis())
+                                    mutationBusy = true
                                     scope.runOptimisticMutation(previous, next, { snapshot = it }, {
                                         store.updateTask(task.id, OperatorTaskStatus.COMPLETED)
-                                    }, { status = "Task marked complete." }, {
+                                    }, {
+                                        status = "Task marked complete."
+                                        mutationBusy = false
+                                    }, {
                                         status = "Update failed; previous state restored. " + (it.message ?: "")
+                                        mutationBusy = false
                                     })
                                 }) { Text("Complete") }
                             }
@@ -245,8 +250,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                 val previous = snapshot
                                 val next = previous.copy(projects = (previous.projects + project).takeLast(200))
                                 dialog = ""
+                                mutationBusy = true
                                 scope.runOptimisticMutation(previous, next, { snapshot = it }, { store.upsertProject(project) },
-                                    { status = "Project saved." }, { status = "Save failed; previous project list restored. " + (it.message ?: "") })
+                                    { status = "Project saved."; mutationBusy = false },
+                                    { status = "Save failed; previous project list restored. " + (it.message ?: ""); mutationBusy = false })
                             }
                             "editProject" -> {
                                 val id = editingProjectId ?: error("Project not selected.")
@@ -256,8 +263,10 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                 val previous = snapshot
                                 val next = previous.copy(projects = previous.projects.map { if (it.id == id) updated else it })
                                 dialog = ""
+                                mutationBusy = true
                                 scope.runOptimisticMutation(previous, next, { snapshot = it }, { store.upsertProject(updated) },
-                                    { status = "Project updated." }, { status = "Update failed; previous project restored. " + (it.message ?: "") })
+                                    { status = "Project updated."; mutationBusy = false },
+                                    { status = "Update failed; previous project restored. " + (it.message ?: ""); mutationBusy = false })
                             }
                             "task" -> {
                                 val dueMinutes = taskDueMinutes.toLongOrNull() ?: error("Enter due minutes.")
@@ -272,6 +281,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                     reminders = if (reminder == null) previous.reminders else (previous.reminders + reminder).takeLast(300)
                                 )
                                 dialog = ""
+                                mutationBusy = true
                                 scope.runOptimisticMutation(previous, next, { snapshot = it }, {
                                     try {
                                         store.upsertTask(task)
@@ -281,8 +291,9 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                         reminder?.let { store.deleteReminder(it.id); ReminderScheduler.cancel(context, it.id) }
                                         throw error
                                     }
-                                }, { status = "Task saved." }, {
+                                }, { status = "Task saved."; mutationBusy = false }, {
                                     status = "Save failed; previous task state restored. " + (it.message ?: "")
+                                    mutationBusy = false
                                 })
                             }
                             "reminder" -> {
@@ -293,6 +304,7 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                 val previous = snapshot
                                 val next = previous.copy(reminders = (previous.reminders + reminder).takeLast(300))
                                 dialog = ""
+                                mutationBusy = true
                                 scope.runOptimisticMutation(previous, next, { snapshot = it }, {
                                     try {
                                         store.upsertReminder(reminder)
@@ -302,8 +314,9 @@ fun OperatorScreen(onOpenAndroidActions: () -> Unit = {}) {
                                         ReminderScheduler.cancel(context, reminder.id)
                                         throw error
                                     }
-                                }, { status = "Reminder scheduled. Android may deliver it later than requested." }, {
+                                }, { status = "Reminder scheduled. Android may deliver it later than requested."; mutationBusy = false }, {
                                     status = "Reminder save failed; previous state restored. " + (it.message ?: "")
+                                    mutationBusy = false
                                 })
                             }
                         }
