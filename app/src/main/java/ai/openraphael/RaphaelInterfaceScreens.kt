@@ -346,10 +346,33 @@ class FeatureConfigStore(context:Context) {
 }
 
 @Composable fun AutomationCenterScreen(context:Context,openTasks:()->Unit) {
- val store=remember{ai.openraphael.ai.OperatorStore(context)};var snapshot by remember{mutableStateOf(store.snapshot())};var reminderPage by remember{mutableIntStateOf(1)};var backgroundPage by remember{mutableIntStateOf(1)};val backgroundStore=remember{ai.openraphael.ai.BackgroundAiTaskStore(context)};var backgroundTasks by remember{mutableStateOf(backgroundStore.all())}
+ val store=remember{ai.openraphael.ai.OperatorStore(context)}
+ var snapshot by remember{mutableStateOf(store.snapshot())}
+ var reminderPage by remember{mutableIntStateOf(1)}
+ var backgroundPage by remember{mutableIntStateOf(1)}
+ val backgroundStore=remember{ai.openraphael.ai.BackgroundAiTaskStore(context)}
+ var backgroundTasks by remember{mutableStateOf(backgroundStore.all())}
+ var backgroundPrompt by remember{mutableStateOf("")}
+ var backgroundAgent by remember{mutableStateOf(ai.openraphael.ai.AgentType.GENERAL)}
+ var agentMenu by remember{mutableStateOf(false)}
+ var queueNotice by remember{mutableStateOf("Background AI tasks run on this device when network access is available.")}
  Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   ScreenHeading("AUTOMATION CENTER","Scheduled reminders and approved workflows")
-  Text("Current automation supports explicit reminders through WorkManager. Delivery may be delayed by Android battery policies; unattended macros are not enabled.",style=MaterialTheme.typography.bodySmall)
+  Text("Current automation supports explicit reminders and queued cloud-AI jobs through WorkManager. Delivery may be delayed by Android battery policies; unattended macros are not enabled.",style=MaterialTheme.typography.bodySmall)
+  Text("Queue a background AI task",style=MaterialTheme.typography.titleMedium)
+  OutlinedTextField(value=backgroundPrompt,onValueChange={backgroundPrompt=it},label={Text("Task prompt")},minLines=2,maxLines=5,modifier=Modifier.fillMaxWidth())
+  ExposedDropdownMenuBox(expanded=agentMenu,onExpandedChange={agentMenu=it}) {
+   OutlinedTextField(value=backgroundAgent.name.replace("_"," ").lowercase().replaceFirstChar{it.uppercase()},onValueChange={},readOnly=true,label={Text("Specialist agent")},trailingIcon={ExposedDropdownMenuDefaults.TrailingIcon(expanded=agentMenu)},modifier=Modifier.menuAnchor().fillMaxWidth())
+   ExposedDropdownMenu(expanded=agentMenu,onDismissRequest={agentMenu=false}) {
+    ai.openraphael.ai.AgentType.entries.forEach { item -> DropdownMenuItem(text={Text(item.name.replace("_"," ").lowercase().replaceFirstChar{it.uppercase()})},onClick={backgroundAgent=item;agentMenu=false}) }
+   }
+  }
+  Button(enabled=backgroundPrompt.isNotBlank(),onClick={
+   runCatching { ai.openraphael.ai.BackgroundAiQueue.enqueue(context,backgroundPrompt,backgroundAgent) }
+    .onSuccess { backgroundPrompt="";backgroundTasks=backgroundStore.all();backgroundPage=1;queueNotice="Background task queued. Its status and result appear below." }
+    .onFailure { queueNotice="Could not queue task: "+(it.message ?: "unknown error") }
+  },modifier=Modifier.fillMaxWidth()){Text("Queue AI task")}
+  Text(queueNotice,style=MaterialTheme.typography.bodySmall)
   Text("Enabled reminders: "+snapshot.reminders.count{it.enabled},style=MaterialTheme.typography.titleLarge,color=RaphaelCyan)
   LocalPagination.page(snapshot.reminders.sortedWith(compareBy<ai.openraphael.ai.OperatorReminder>{it.triggerAtEpochMs}.thenBy{it.id}),reminderPage).forEach{r->Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=RaphaelPanel)){Column(Modifier.padding(12.dp)){Text(r.title,fontWeight=FontWeight.SemiBold);Text(if(r.enabled)"Scheduled" else "Disabled",color=RaphaelCyan);Text(r.details,style=MaterialTheme.typography.bodySmall);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.triggerAtEpochMs)),style=MaterialTheme.typography.bodySmall)}}}
   if(LocalPagination.hasMore(snapshot.reminders,reminderPage)) TextButton(onClick={reminderPage++}){Text("Load more reminders")}
