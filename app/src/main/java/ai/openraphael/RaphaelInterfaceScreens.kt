@@ -309,8 +309,18 @@ class FeatureConfigStore(context:Context) {
    OutlinedButton(onClick={name="";body="";editing=null}){Text("New")}
   }
   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   OutlinedButton(onClick={store.activate(null);refresh();notice="Default Raphael instructions restored; saved prompts retained."}){Text("Restore defaults")}
-   OutlinedButton(onClick={store.activate(null);refresh();notice="Custom prompt deactivated."}){Text("Deactivate")}
+   OutlinedButton(onClick={
+    val previous=active
+    scope.runOptimisticMutation(previous,null,{active=it},{store.activate(null)},
+     {notice="Default Raphael instructions restored; saved prompts retained."},
+     {notice="Could not restore defaults; previous prompt selection restored."})
+   }){Text("Restore defaults")}
+   OutlinedButton(onClick={
+    val previous=active
+    scope.runOptimisticMutation(previous,null,{active=it},{store.activate(null)},
+     {notice="Custom prompt deactivated."},
+     {active=previous;notice="Deactivation failed; previous prompt restored."})
+   }){Text("Deactivate")}
   }
   Text("Saved prompts ("+list.size+")",style=MaterialTheme.typography.titleMedium)
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -333,11 +343,13 @@ class FeatureConfigStore(context:Context) {
    confirmButton = {
     TextButton(onClick = {
      val existing = pendingReplace!!
-     store.save(SavedPrompt(existing.id, name.trim(), body.trim()))
-     editing = existing.id
+     val candidate = SavedPrompt(existing.id, name.trim(), body.trim())
+     val previous = list
+     val next = previous.map { if (it.id == existing.id) candidate else it }
      pendingReplace = null
-     refresh()
-     notice = "Prompt replaced after confirmation."
+     scope.runOptimisticMutation(previous,next,{list=it},{store.save(candidate)},
+      {editing=existing.id;notice="Prompt replaced after confirmation."},
+      {notice="Replacement failed; previous prompt restored. "+(it.message ?: "")})
     }) { Text("Replace") }
    },
    dismissButton = { TextButton(onClick = { pendingReplace = null }) { Text("Cancel") } }
