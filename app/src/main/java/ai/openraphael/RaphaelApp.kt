@@ -74,7 +74,7 @@ private val mainDestinations = listOf(
         DrawerDestination("features", "Feature Configuration", "features", Icons.Default.Tune),
         DrawerDestination("prompts", "Custom Prompt Center", "prompts", Icons.Default.EditNote),
         DrawerDestination("settings", "Settings", "settings", Icons.Default.Settings),
-        DrawerDestination("guide", "Quick Start Guide", "guide", Icons.Default.TipsAndUpdates)
+        DrawerDestination("guide", "Quick Start Guide", "guide", Icons.Default.Tune)
     )
 
     ModalNavigationDrawer(
