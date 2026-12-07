@@ -9,13 +9,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 @Composable
 fun MemoryScreen() {
     val context = LocalContext.current
     val memory = remember { PersistentMemoryStore(context) }
     val history = remember { ChatHistoryStore(context) }
-    var entries by remember { mutableStateOf(memory.all()) }
+    var entries by remember { mutableStateOf(emptyList<MemoryEntry>()) }
     var query by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
@@ -24,12 +28,21 @@ fun MemoryScreen() {
     var historyEnabled by remember { mutableStateOf(history.isEnabled()) }
     var notice by remember { mutableStateOf("Memory is private to this device. Save items manually.") }
     var saving by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     var page by remember { mutableIntStateOf(1) }
     val orderedEntries = remember(entries) { entries.sortedWith(compareByDescending<MemoryEntry> { it.updatedAt }.thenBy { it.id }) }
     val visibleEntries = LocalPagination.page(orderedEntries, page)
 
-    fun refresh() { entries = memory.search(query) }
+    LaunchedEffect(query) {
+        loading = true
+        delay(180)
+        val result = withContext(Dispatchers.IO) { memory.search(query) }
+        entries = result
+        page = 1
+        loading = false
+    }
+
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("RAPHAEL MEMORY", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         Text("Nothing is added to long-term memory automatically. Save only information you choose. Matching saved notes may be included in requests to your selected cloud AI provider.")
@@ -40,11 +53,16 @@ fun MemoryScreen() {
             }
             Switch(checked = historyEnabled, onCheckedChange = {
                 historyEnabled = it
-                history.setEnabled(it)
                 notice = if (it) "Conversation history enabled. New messages may be saved locally." else "History disabled and saved conversation history cleared."
+                scope.launch { withContext(Dispatchers.IO) { history.setEnabled(it) } }
             })
         }
-        OutlinedButton(onClick = { history.clear(); notice = "Conversation history cleared." }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = {
+            scope.launch {
+                withContext(Dispatchers.IO) { history.clear() }
+                notice = "Conversation history cleared."
+            }
+        }, modifier = Modifier.fillMaxWidth()) {
             Text("Clear conversation history")
         }
         Divider()
@@ -77,11 +95,14 @@ fun MemoryScreen() {
                     title = ""; content = ""; editingId = null; notice = "Memory saved on this device."; saving = false
                 }, { notice = "Save failed; previous memory state restored. " + (it.message ?: ""); saving = false })
             }.onFailure { notice = it.message ?: "Could not save memory." }
-        }, enabled = !saving && title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+        }, enabled = !saving && !loading && title.isNotBlank() && content.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(if (saving) "Saving…" else if (editingId == null) "Save memory" else "Update memory")
         }
-        OutlinedTextField(value = query, onValueChange = { query = it; page = 1; refresh() }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search saved memory") }, modifier = Modifier.fillMaxWidth())
         Text("Saved items: ${entries.size}", style = MaterialTheme.typography.titleSmall)
+        if (loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(visibleEntries, key = { it.id }) { entry ->
                 Card(Modifier.fillMaxWidth()) {
@@ -91,14 +112,26 @@ fun MemoryScreen() {
                         Text(entry.content)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(enabled = !saving, onClick = { editingId = entry.id; title = entry.title; content = entry.content; category = entry.category }) { Text("Edit") }
-                            TextButton(enabled = !saving, onClick = { memory.delete(entry.id); refresh(); notice = "Memory deleted." }) { Text("Delete") }
+                            TextButton(enabled = !saving, onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { memory.delete(entry.id) }
+                                    entries = withContext(Dispatchers.IO) { memory.search(query) }
+                                    notice = "Memory deleted."
+                                }
+                            }) { Text("Delete") }
                         }
                     }
                 }
             }
         }
         if (LocalPagination.hasMore(orderedEntries, page)) TextButton(onClick = { page++ }) { Text("Load more memories") }
-        TextButton(enabled = !saving, onClick = { memory.clear(); refresh(); notice = "All saved memories deleted." }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
+        TextButton(enabled = !saving, onClick = {
+            scope.launch {
+                withContext(Dispatchers.IO) { memory.clear() }
+                entries = emptyList()
+                notice = "All saved memories deleted."
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Delete all saved memories") }
         Text(notice, style = MaterialTheme.typography.bodySmall)
     }
 }
